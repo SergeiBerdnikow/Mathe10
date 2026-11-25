@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyramide und Kegel – 3D</title>
+<!--
+  Pyramide und Kegel in 3D: drehen, Teile anklicken (Grundfläche, Höhe, Spitze, Kanten),
+  Grundfläche und Höhe verändern, Volumen V = 1/3 · G · h live.
+  Eine Datei, offline, keine externen Einbindungen. Eigene kleine 3D-Darstellung mit Canvas 2D.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-grund: #1f77b4;   /* Grundfläche: blau */
+    --c-hoehe: #c62828;   /* Höhe: rot */
+    --c-schraeg: #2e7d32; /* Seitenkante / Mantellinie: grün */
+    --c-kante: #7b3294;   /* Grundkante / Radius: violett */
+    --c-mantel: #d95f02;  /* Seitenflächen / Mantel: orange */
+    --c-spitze: #2b2b2b;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift);
+         font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .8em; padding: .5em 1em;
+           background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  main { display: grid; gap: .8em; padding: .8em;
+         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene steuerung" "regler regler" "info info"; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr);
+           grid-template-areas: "szene" "steuerung" "regler" "info"; }
+  }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: 0 0 .4em; color: var(--text2); font-weight: 600; }
+  #szeneKarte { grid-area: szene; } #steuerKarte { grid-area: steuerung; }
+  #reglerKarte { grid-area: regler; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 62vh; min-height: 320px; cursor: grab; border-radius: 8px;
+           background: linear-gradient(#fbfcfe, #eef2f7); }
+  #koerperTitel { font-size: 1.15em; font-weight: 700; }
+  #koerperTitel span { font-weight: 400; color: var(--text2); font-size: .85em; }
+  #formwahl { gap: .35em; margin-top: .2em; }
+  #formwahl button { display: inline-flex; align-items: center; gap: .35em; padding: .4em .6em; }
+  #formwahl svg { width: 1.3em; height: 1.3em; }
+  #szene.zieht { cursor: grabbing; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em;
+           border-radius: 8px; border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  .teile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45em; }
+  .teile button { text-align: left; display: flex; align-items: center; gap: .5em; }
+  .teile button .punkt { width: 1.1em; height: 1.1em; border-radius: 50%; flex: none; }
+  .teile button.aktiv { outline-width: 3px; }
+  #erklaerung { margin-top: .7em; padding: .6em .8em; border-left: 6px solid var(--akzent); background: #eef4fb;
+                border-radius: 6px; font-size: 1.05em; min-height: 4.5em; }
+  #erklaerung b.titel { display: block; font-size: 1.1em; margin-bottom: .2em; }
+  .falle { margin-top: .4em; padding: .3em .5em; background: #fdecea; border-radius: 5px; }
+  .messwerte { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: .3em .8em;
+               margin-top: .6em; font-variant-numeric: tabular-nums; }
+  .messwerte div { background: var(--flaeche); border-radius: 6px; padding: .25em .5em; }
+  #volumen { margin-top: .6em; padding: .55em .8em; border-radius: 8px; background: #fff7e6;
+             border: 2px solid #f0b445; font-variant-numeric: tabular-nums; }
+  #volumen .gross { font-size: 1.25em; font-weight: 700; }
+  #volumen .rechnung { margin: .2em 0; }
+  .regler { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: .6em 1.4em; }
+  .gruppe { border: 1px solid var(--rand); border-radius: 8px; padding: .5em .7em; }
+  .gruppe h3 { margin: 0 0 .3em; font-size: 1em; }
+  .regler label { display: block; font-weight: 600; margin-top: .3em; }
+  .regler .wert { float: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 2.2em; accent-color: var(--akzent); }
+  .abschnitt { margin-top: .7em; }
+  .abschnitt > b { display: block; margin-bottom: .3em; color: var(--text2); }
+  #schritte { display: none; margin-bottom: .6em; padding: .6em .8em; border-left: 5px solid var(--akzent);
+              background: #eef4fb; border-radius: 6px; }
+  #schritte.an { display: block; }
+  #schrittText { font-size: 1.1em; margin: .2em 0 .5em; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .klein { color: var(--text2); font-size: .85em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em;
+        font-size: .85em; background: var(--flaeche); }
+  .versteckt { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pyramide und Kegel – Grundfläche, Höhe und Volumen</h1>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+
+<main>
+  <section class="karte" id="szeneKarte">
+    <b class="klein">Form der Grundfläche:</b>
+    <div class="zeile" id="formwahl"></div>
+    <div class="zeile" style="justify-content:space-between; margin:.4em 0 .3em">
+      <div id="koerperTitel"></div>
+      <div class="zeile">
+        <button id="btnDrehen" title="Körper langsam drehen lassen (Leertaste)">⟳ Drehen: an</button>
+        <button id="btnDurch" title="Körper durchsichtig machen (D)">Durchsichtig: aus</button>
+      </div>
+    </div>
+    <canvas id="szene" aria-label="Pyramide und Kegel in 3D"></canvas>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger ·
+      <b>Tippe auf die Spitze, eine Kante oder eine Fläche</b>, dann wird sie erklärt.</p>
+  </section>
+
+  <section class="karte" id="steuerKarte">
+    <div id="schritte">
+      <div class="zeile" style="justify-content:space-between">
+        <b id="schrittNr"></b>
+        <span class="zeile"><button id="btnZurueck">◀ zurück</button><button id="btnWeiter" class="haupt">weiter ▶</button>
+          <button id="btnSchrittEnde" title="Schritt-für-Schritt beenden">✕</button></span>
+      </div>
+      <div id="schrittText"></div>
+    </div>
+    <h2>Was ist was? Tippe an:</h2>
+    <div class="teile" id="teile"></div>
+    <div class="zeile" style="margin-top:.45em">
+      <button id="btnAlle">Alles zeigen</button>
+      <button id="btnKeine">Alles ausblenden</button>
+    </div>
+    <div id="erklaerung"></div>
+    <div class="messwerte" id="messwerte"></div>
+    <div id="volumen"></div>
+    <div class="zeile" style="margin-top:.45em">
+      <button id="btnVolumen" title="Volumen ein-/ausblenden (V)">Volumen ausblenden</button>
+      <button id="btnHuelle" title="Prisma bzw. Zylinder mit gleicher Grundfläche und Höhe zeigen">Prisma/Zylinder drumherum: aus</button>
+    </div>
+  </section>
+
+  <section class="karte" id="reglerKarte">
+    <h2>Einstellungen</h2>
+    <div class="regler">
+      <div class="gruppe" id="gruppePyr">
+        <h3>Pyramide</h3>
+        <div id="reglerPyr"></div>
+      </div>
+      <div class="gruppe" id="gruppeKeg">
+        <h3>Kegel</h3>
+        <div id="reglerKeg"></div>
+      </div>
+    </div>
+    <div class="abschnitt">
+      <b>Wie bei unseren Bastelvorlagen</b>
+      <div class="zeile" id="presets"></div>
+    </div>
+    <div class="abschnitt">
+      <b>Ansicht</b>
+      <div class="zeile" id="ansichten"></div>
+    </div>
+    <div class="abschnitt zeile">
+      <button id="btnSchrittmodus" class="haupt">Schritt für Schritt besprechen</button>
+      <button id="btnPNG" title="Bild speichern">Bild speichern (PNG)</button>
+    </div>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <div id="infoText"></div>
+    </details>
+    <p class="klein">Tastatur: <kbd>Leertaste</kbd> Drehen an/aus · <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> drehen ·
+      <kbd>D</kbd> durchsichtig · <kbd>V</kbd> Volumen · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen (wie im Baukasten) ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fs = px => Math.round(px * (document.body.classList.contains("gross") ? 1.3 : 1));
+function fmt(x, stellen = 2, einheit = "") {
+  if (!isFinite(x)) return "–";
+  const s = x.toLocaleString("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+  return einheit ? s + " " + einheit : s;
+}
+/** Zahl mit höchstens n Nachkommastellen, ohne überflüssige Nullen */
+function zahl(x, n = 2) {
+  const r = Math.round(x * 10 ** n) / 10 ** n;
+  return r.toLocaleString("de-DE", { maximumFractionDigits: n });
+}
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false);
+  new ResizeObserver(() => anpassen()).observe(canvas);
+  return obj;
+}
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center",
+                                        grundlinie = "middle", fett = false, hintergrund = true } = {}) {
+  ctx.save(); groesse = fs(groesse); ctx.font = `${fett ? "700 " : ""}${groesse}px ${css("--schrift")}`;
+  ctx.textAlign = ausrichtung; ctx.textBaseline = grundlinie;
+  const m = ctx.measureText(text), pad = 3;
+  const x0 = ausrichtung === "center" ? x - m.width / 2 : ausrichtung === "right" ? x - m.width : x;
+  if (hintergrund) { ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.strokeStyle = farbe; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0 - pad - 2, y - groesse * 0.62 - pad, m.width + 2 * pad + 4, groesse * 1.24 + 2 * pad, 5)
+                                   : ctx.rect(x0 - pad - 2, y - groesse * 0.62 - pad, m.width + 2 * pad + 4, groesse * 1.24 + 2 * pad);
+    ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = farbe; ctx.fillText(text, x, y); ctx.restore();
+}
+function speichern(name, inhalt) {
+  const a = document.createElement("a"); a.href = inhalt; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* Vektoren */
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const kreuz = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+
+/* ===================== Zustand ===================== */
+const FORMEN = {
+  3: { name: "Dreieck", koerper: "Dreieckspyramide", grund: "gleichseitiges Dreieck" },
+  4: { name: "Quadrat", koerper: "quadratische Pyramide", grund: "Quadrat" },
+  "R": { name: "Rechteck", koerper: "rechteckige Pyramide", grund: "Rechteck" },
+  5: { name: "Fünfeck", koerper: "Fünfeckpyramide", grund: "regelmäßiges Fünfeck" },
+  6: { name: "Sechseck", koerper: "Sechseckpyramide", grund: "regelmäßiges Sechseck" },
+};
+const P = {
+  modus: "pyramide",
+  pyr: { form: 4, a: 6, b: 4, h: Math.sqrt(6.5 ** 2 - 18), v: 0 },   // wie Bastelvorlage a = 6, s = 6,5
+  keg: { r: 4, h: Math.sqrt(65), v: 0 },                               // wie Bastelvorlage r = 4, s = 9
+};
+const TEILE = ["spitze", "grund", "hoehe", "kante", "schraeg", "mantel"];
+const an = new Set(["grund", "hoehe"]);      // hervorgehobene Teile
+let zuletzt = null;                          // zuletzt angetippter Teil (für Erklärung)
+let durchsichtig = false, drehen = true, zeigeVolumen = true, huelle = false;
+const kam = { yaw: -0.55, pitch: 0.38, zoom: 1, ziel: null };
+
+/* ===================== Geometrie ===================== */
+function grundEcken(p) {
+  if (p.form === "R") return [v3(-p.a / 2, 0, p.b / 2), v3(p.a / 2, 0, p.b / 2), v3(p.a / 2, 0, -p.b / 2), v3(-p.a / 2, 0, -p.b / 2)];
+  const n = p.form, R = p.a / (2 * Math.sin(Math.PI / n)), e = [];
+  // eine Kante zeigt nach vorne (+z); Schwerpunkt im Ursprung
+  for (let k = 0; k < n; k++) { const t = Math.PI / 2 - Math.PI / n - 2 * Math.PI * k / n;
+    e.push(v3(R * Math.cos(t), 0, R * Math.sin(t))); }
+  return e;
+}
+function grundflaeche(p) {
+  if (p.form === "R") return p.a * p.b;
+  const n = p.form; return n * p.a * p.a / (4 * Math.tan(Math.PI / n));
+}
+/** Körper als Polyeder: Ecken V, Flächen F (mit Art), Kanten E (mit Art und Nachbarflächen) */
+function baueKoerper(typ, versatzX) {
+  const V = [], F = [], E = [];
+  let spitze, n;
+  if (typ === "pyramide") {
+    const p = P.pyr, ecken = grundEcken(p); n = ecken.length;
+    for (const e of ecken) V.push(v3(e.x + versatzX, 0, e.z));
+    spitze = v3(versatzX + p.v, p.h, 0);
+  } else {
+    const p = P.keg; n = 96;
+    for (let k = 0; k < n; k++) { const t = -2 * Math.PI * k / n; V.push(v3(versatzX + p.r * Math.cos(t), 0, p.r * Math.sin(t))); }
+    spitze = v3(versatzX + p.v, P.keg.h, 0);
+  }
+  V.push(spitze); const iS = n;
+  const mitte = v3(versatzX, 0, 0);
+  const innen = add(mul(mitte, 0.75), mul(spitze, 0.25));
+  const flaeche = (idx, art) => {
+    const a = V[idx[0]], b = V[idx[1]], c = V[idx[2]];
+    let nn = norm(kreuz(sub(b, a), sub(c, a)));
+    const s = idx.reduce((q, i) => add(q, V[i]), v3(0, 0, 0)); const sp = mul(s, 1 / idx.length);
+    if (dot(nn, sub(sp, innen)) < 0) nn = mul(nn, -1);
+    F.push({ idx, art, n: nn, sp });
+  };
+  flaeche([...Array(n).keys()], "grund");                       // Fläche 0 = Grundfläche
+  for (let k = 0; k < n; k++) flaeche([k, (k + 1) % n, iS], "mantel");
+  for (let k = 0; k < n; k++) {
+    E.push({ i: k, j: (k + 1) % n, art: typ === "pyramide" ? "kante" : "kreis", f: [0, 1 + k] });
+    E.push({ i: k, j: iS, art: typ === "pyramide" ? "schraeg" : "linie", f: [1 + (k - 1 + n) % n, 1 + k] });
+  }
+  return { typ, V, F, E, iS, n, mitte, spitze, fuss: v3(spitze.x, 0, spitze.z) };
+}
+function koerperListe() {
+  if (P.modus === "pyramide") return [baueKoerper("pyramide", 0)];
+  if (P.modus === "kegel") return [baueKoerper("kegel", 0)];
+  const rp = radiusGrund("pyramide"), rk = P.keg.r, abst = rp + rk + 3;
+  return [baueKoerper("pyramide", -abst / 2 - 0.0), baueKoerper("kegel", abst / 2)];
+}
+function radiusGrund(typ) {
+  if (typ === "kegel") return P.keg.r;
+  return Math.max(...grundEcken(P.pyr).map(e => Math.hypot(e.x, e.z)));
+}
+/** Länge der Seitenkante (bei gerader Pyramide alle gleich) */
+function seitenkanten(K) { return K.E.filter(e => e.art === "schraeg" || e.art === "linie").map(e => laenge(sub(K.V[e.j], K.V[e.i]))); }
+
+/* ===================== Kamera / Projektion ===================== */
+const szene = leinwand($("szene"), () => { einpassen(); });
+let S = 30, pivot = v3(0, 2.5, 0);
+const D = 70;                        // Augabstand in cm (leichte Perspektive)
+function einpassen() {
+  const K = koerperListe(); let xmin = Infinity, xmax = -Infinity, ymax = 0, rmax = 0;
+  for (const k of K) for (const p of k.V) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); ymax = Math.max(ymax, p.y);
+    rmax = Math.max(rmax, Math.hypot(p.x - (k.mitte.x), p.z)); }
+  pivot = v3((xmin + xmax) / 2, ymax / 2, 0);
+  const halb = Math.max((xmax - xmin) / 2, rmax) + 1, hoch = Math.max(ymax / 2, halb * 0.6) + 1;
+  const { b, h } = szene;
+  S = Math.min(b / (2 * Math.hypot(halb, halb * 0.5)) * 0.95, h / (2 * Math.hypot(hoch, halb * 0.6)) * 0.95);
+}
+function kamDaten() {
+  const cy = Math.cos(kam.yaw), sy = Math.sin(kam.yaw), cp = Math.cos(kam.pitch), sp = Math.sin(kam.pitch);
+  return { cy, sy, cp, sp, rechts: v3(cy, 0, sy) };
+}
+function drehe(p, k) {               // Welt -> Kamera (ohne Verschiebung)
+  const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z;
+  return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1);
+}
+function proj(p, k) {
+  const q = drehe(sub(p, pivot), k), f = D / (D - q.z), s = S * kam.zoom;
+  return { x: szene.b / 2 + s * f * q.x, y: szene.h * 0.54 - s * f * q.y, z: q.z, c: q };
+}
+function vorne(F, k) {               // Fläche zeigt zur Kamera?
+  const nk = drehe(F.n, k), pk = drehe(sub(F.sp, pivot), k);
+  return dot(nk, v3(-pk.x, -pk.y, D - pk.z)) > 1e-6;
+}
+
+/* ===================== Zeichnen ===================== */
+const LICHT = norm(v3(-0.5, 0.9, 0.7));
+function farbe(name, a) {
+  const h = css(name), r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+let pick = [];                       // Trefferflächen für Antippen
+function zeichne() {
+  const { ctx, b, h } = szene, k = kamDaten();
+  ctx.clearRect(0, 0, b, h); pick = [];
+  const K = koerperListe();
+  tisch(ctx, k, K);
+  // Körper von hinten nach vorne
+  const sortiert = K.map(x => ({ x, z: proj(add(x.mitte, v3(0, 1, 0)), k).z })).sort((a, c) => a.z - c.z).map(o => o.x);
+  for (const kk of sortiert) koerperZeichnen(ctx, kk, k);
+}
+function tisch(ctx, k, K) {
+  if (kam.pitch < 0.02) return;
+  let xmin = Infinity, xmax = -Infinity, r = 0;
+  for (const kk of K) for (const p of kk.V) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); r = Math.max(r, Math.abs(p.z)); }
+  xmin = Math.floor(xmin - 3); xmax = Math.ceil(xmax + 3); const z0 = -Math.ceil(r + 3), z1 = Math.ceil(r + 3);
+  const P4 = [v3(xmin, 0, z0), v3(xmax, 0, z0), v3(xmax, 0, z1), v3(xmin, 0, z1)].map(p => proj(p, k));
+  ctx.save(); ctx.globalAlpha = Math.min(1, kam.pitch * 4);
+  ctx.fillStyle = "#f3eee4"; ctx.beginPath(); P4.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#e2d9c8"; ctx.lineWidth = 1;
+  for (let x = xmin; x <= xmax; x++) { const a = proj(v3(x, 0, z0), k), c = proj(v3(x, 0, z1), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  for (let z = z0; z <= z1; z++) { const a = proj(v3(xmin, 0, z), k), c = proj(v3(xmax, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  ctx.restore();
+}
+function poly(ctx, pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }
+function linie(ctx, a, c, farbe, breite, gestrichelt) {
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round";
+  if (gestrichelt) ctx.setLineDash([7, 6]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore();
+}
+function koerperZeichnen(ctx, K, k) {
+  const pr = K.V.map(p => proj(p, k)), pyr = K.typ === "pyramide";
+  const sicht = K.F.map(f => vorne(f, k));
+  const innenAn = an.has("hoehe") || (an.has("grund") && !sicht[0]) || (an.has("kante") && !pyr);
+  const alphaVorn = durchsichtig ? 0.22 : innenAn ? 0.45 : 0.88;
+  const grundSicht = sicht[0];
+  // Flächenfarbe mit Schattierung
+  const fuellung = (f, vorn) => {
+    if (f.art === "grund" && an.has("grund")) return farbe("--c-grund", vorn ? 0.6 : 0.5);
+    if (f.art === "mantel" && an.has("mantel")) return farbe("--c-mantel", vorn ? (innenAn || durchsichtig ? 0.35 : 0.55) : 0.15);
+    const l = 0.55 + 0.45 * Math.max(0, dot(f.n, LICHT)), g = pyr ? [222, 214, 196] : [205, 216, 230];
+    return `rgba(${Math.round(g[0] * l + 30)},${Math.round(g[1] * l + 30)},${Math.round(g[2] * l + 30)},${vorn ? alphaVorn : 0.35})`;
+  };
+  // Kegelmantel: alle Dreiecke einer Seite in EINEM Pfad füllen (keine Fugen), Schattierung als Verlauf
+  const mantelKegel = vorn => {
+    ctx.beginPath();
+    K.F.forEach((f, i) => { if (f.art !== "mantel" || sicht[i] !== vorn) return; const q = f.idx.map(j => pr[j]);
+      ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[2].x, q[2].y); ctx.closePath(); });
+    let xl = Infinity, xr = -Infinity; for (let i = 0; i < K.n; i++) { xl = Math.min(xl, pr[i].x); xr = Math.max(xr, pr[i].x); }
+    if (an.has("mantel") || !vorn) { ctx.fillStyle = fuellung(K.F[1], vorn); }
+    else { const gr = ctx.createLinearGradient(xl, 0, xr, 0), a = alphaVorn;
+      gr.addColorStop(0, `rgba(238,243,250,${a})`); gr.addColorStop(0.35, `rgba(218,228,240,${a})`); gr.addColorStop(1, `rgba(150,168,192,${a})`);
+      ctx.fillStyle = gr; }
+    ctx.fill("nonzero");
+  };
+  // 1. hintere Flächen (schwach), nur wenn man hindurchsieht
+  if (!pyr && alphaVorn < 0.9) mantelKegel(false);
+  K.F.forEach((f, i) => { if (sicht[i] || (!pyr && f.art === "mantel")) return;
+    if (alphaVorn < 0.9 || (f.art === "grund" && an.has("grund"))) { ctx.fillStyle = fuellung(f, false); poly(ctx, f.idx.map(j => pr[j])); ctx.fill(); } });
+  // Prisma/Zylinder drumherum (hinterer Teil)
+  if (huelle) huelleZeichnen(ctx, K, k, false);
+  // 2. verdeckte Kanten gestrichelt
+  for (const e of K.E) {
+    const s1 = sicht[e.f[0]], s2 = sicht[e.f[1]];
+    if (e.art === "linie") continue;
+    if (!s1 && !s2) linie(ctx, pr[e.i], pr[e.j], kantenFarbe(e, K) || "#6b7684", kantenFarbe(e, K) ? 3 : 1.4, true);
+  }
+  // 3. Inneres: Höhe, Radius, Mittelpunkt
+  innenZeichnen(ctx, K, k, pr, false);
+  // 4. vordere Flächen
+  K.F.forEach((f, i) => { if (!sicht[i] || (!pyr && f.art === "mantel")) return; ctx.fillStyle = fuellung(f, true); poly(ctx, f.idx.map(j => pr[j])); ctx.fill(); });
+  if (!pyr) mantelKegel(true);
+  // 5. sichtbare Kanten
+  for (const e of K.E) {
+    const s1 = sicht[e.f[0]], s2 = sicht[e.f[1]];
+    if (e.art === "linie") { if (s1 !== s2) linie(ctx, pr[e.i], pr[e.j], "#2d3946", 2); continue; }
+    if (s1 || s2) linie(ctx, pr[e.i], pr[e.j], kantenFarbe(e, K) || "#2d3946", kantenFarbe(e, K) ? 4 : 2);
+  }
+  // 6. Mantellinie / Radius beim Kegel (besondere Linien)
+  innenZeichnen(ctx, K, k, pr, true);
+  if (huelle) huelleZeichnen(ctx, K, k, true);
+  // 7. Spitze und Beschriftungen
+  const S0 = pr[K.iS];
+  ctx.fillStyle = an.has("spitze") ? css("--c-spitze") : "#2d3946";
+  ctx.beginPath(); ctx.arc(S0.x, S0.y, an.has("spitze") ? 7 : 4, 0, 7); ctx.fill();
+  beschriften(ctx, K, k, pr, sicht);
+  // Trefferflächen speichern
+  pick.push({ K, pr, sicht });
+}
+function kantenFarbe(e, K) {
+  if (e.art === "kante" && an.has("kante")) return css("--c-kante");
+  if (e.art === "schraeg" && an.has("schraeg")) return css("--c-schraeg");
+  if (e.art === "kreis" && an.has("grund")) return css("--c-grund");
+  return null;
+}
+/** Punkt auf dem Grundkreis, der rechts außen zu sehen ist (für Radius und Mantellinie) */
+function kreisPunktRechts(K, pr) {
+  let best = 0; for (let i = 0; i < K.n; i++) if (pr[i].x > pr[best].x) best = i; return best;
+}
+function innenZeichnen(ctx, K, k, pr, vorderTeil) {
+  const pyr = K.typ === "pyramide";
+  if (!vorderTeil) {
+    if (an.has("hoehe")) {
+      const S0 = pr[K.iS], Fp = proj(K.fuss, k);
+      linie(ctx, S0, Fp, css("--c-hoehe"), 4.5, false);
+      // rechter Winkel am Fußpunkt
+      const d = 0.55, u = k.rechts, oben = v3(0, 1, 0);
+      const a = proj(add(K.fuss, mul(u, -d)), k), c = proj(add(add(K.fuss, mul(u, -d)), mul(oben, d)), k), e = proj(add(K.fuss, mul(oben, d)), k);
+      ctx.save(); ctx.strokeStyle = css("--c-hoehe"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+      const m = proj(add(K.fuss, add(mul(u, -d / 2), mul(oben, d / 2))), k); ctx.fillStyle = css("--c-hoehe"); ctx.beginPath(); ctx.arc(m.x, m.y, 2.2, 0, 7); ctx.fill(); ctx.restore();
+      ctx.fillStyle = css("--c-hoehe"); ctx.beginPath(); ctx.arc(Fp.x, Fp.y, 4.5, 0, 7); ctx.fill();
+      // Fußpunkt außerhalb der Grundfläche: Hilfslinie auf dem Tisch zur Mitte
+      if (Math.hypot(K.fuss.x - K.mitte.x, K.fuss.z) > 0.01) {
+        const M = proj(K.mitte, k); ctx.save(); ctx.setLineDash([3, 5]); ctx.strokeStyle = css("--c-hoehe"); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(M.x, M.y); ctx.lineTo(Fp.x, Fp.y); ctx.stroke(); ctx.restore();
+      }
+    }
+    if (!pyr && (an.has("kante") || an.has("hoehe"))) {
+      const M = proj(K.mitte, k); ctx.fillStyle = "#1b2430"; ctx.beginPath(); ctx.arc(M.x, M.y, 4, 0, 7); ctx.fill();
+    }
+    if (!pyr && an.has("kante")) {
+      const i = kreisPunktRechts(K, pr); linie(ctx, proj(K.mitte, k), pr[i], css("--c-kante"), 4, false);
+    }
+  } else if (!pyr && an.has("schraeg")) {
+    const i = kreisPunktRechts(K, pr); linie(ctx, pr[K.iS], pr[i], css("--c-schraeg"), 4.5, false);
+    ctx.fillStyle = css("--c-schraeg"); ctx.beginPath(); ctx.arc(pr[i].x, pr[i].y, 4, 0, 7); ctx.fill();
+  }
+}
+/** Prisma bzw. Zylinder mit gleicher Grundfläche und gleicher Höhe als Drahtmodell */
+function huelleZeichnen(ctx, K, k, vorn) {
+  const h = K.spitze.y, oben = K.V.slice(0, K.n).map(p => add(p, v3(0, h, 0)));
+  const pu = K.V.slice(0, K.n).map(p => proj(p, k)), po = oben.map(p => proj(p, k));
+  const farbeH = "rgba(31,92,153,.75)";
+  ctx.save(); ctx.strokeStyle = farbeH; ctx.lineWidth = 1.8; ctx.setLineDash(vorn ? [] : [5, 5]);
+  // Deckfläche
+  if (vorn) { ctx.fillStyle = "rgba(31,92,153,.07)"; poly(ctx, po); ctx.fill(); }
+  poly(ctx, po); ctx.stroke();
+  if (K.typ === "pyramide") { for (let i = 0; i < K.n; i++) { const c = proj(K.V[i], k).z + proj(oben[i], k).z;
+      const mz = proj(add(K.mitte, v3(0, h / 2, 0)), k).z * 2; if ((c >= mz) === vorn) { ctx.beginPath(); ctx.moveTo(pu[i].x, pu[i].y); ctx.lineTo(po[i].x, po[i].y); ctx.stroke(); } } }
+  else if (vorn) { let li = 0, re = 0; for (let i = 0; i < K.n; i++) { if (pu[i].x < pu[li].x) li = i; if (pu[i].x > pu[re].x) re = i; }
+    for (const i of [li, re]) { ctx.beginPath(); ctx.moveTo(pu[i].x, pu[i].y); ctx.lineTo(po[i].x, po[i].y); ctx.stroke(); } }
+  ctx.restore();
+}
+function beschriften(ctx, K, k, pr, sicht) {
+  const pyr = K.typ === "pyramide", S0 = pr[K.iS], g = 16;
+  if (an.has("spitze")) beschriftung(ctx, "S", S0.x, S0.y - 20, { farbe: css("--c-spitze"), groesse: g, fett: true });
+  if (an.has("grund")) { let gm = proj(K.mitte, k);
+    if (an.has("hoehe") && Math.hypot(K.fuss.x - K.mitte.x, K.fuss.z) < 0.5) gm = { x: gm.x + 34, y: gm.y + 14 };
+    beschriftung(ctx, "G", gm.x, gm.y, { farbe: css("--c-grund"), groesse: g + 2, fett: true }); }
+  if (an.has("hoehe")) { const Fp = proj(K.fuss, k), m = { x: (S0.x + Fp.x) / 2, y: (S0.y + Fp.y) / 2 };
+    beschriftung(ctx, "h = " + zahl(K.spitze.y, 2) + " cm", m.x - 12, m.y, { farbe: css("--c-hoehe"), groesse: g, fett: true, ausrichtung: "right" }); }
+  if (an.has("kante")) {
+    if (pyr) { // vorderste sichtbare Grundkante beschriften (beim Rechteck zwei)
+      const kanten = K.E.filter(e => e.art === "kante").map(e => ({ e, z: (pr[e.i].z + pr[e.j].z) / 2 })).sort((a, c) => c.z - a.z);
+      const lang0 = laenge(sub(K.V[kanten[0].e.i], K.V[kanten[0].e.j]));
+      const liste = P.pyr.form === "R" ? [kanten[0], kanten.find(x => Math.abs(x.e.i - kanten[0].e.i) % 2 === 1)] : [kanten[0]];
+      for (const x of liste) { if (!x) continue; const a = pr[x.e.i], c = pr[x.e.j], m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+        const lang = laenge(sub(K.V[x.e.i], K.V[x.e.j])); const nameK = P.pyr.form === "R" && Math.abs(lang - P.pyr.b) < 1e-6 && P.pyr.a !== P.pyr.b ? "b" : "a";
+        beschriftung(ctx, nameK + " = " + zahl(lang, 2) + " cm", m.x, m.y + 18, { farbe: css("--c-kante"), groesse: g - 1, fett: true }); }
+    } else { const i = kreisPunktRechts(K, pr), M = proj(K.mitte, k);
+      beschriftung(ctx, "r = " + zahl(P.keg.r, 2) + " cm", (M.x + pr[i].x) / 2, (M.y + pr[i].y) / 2 + 17, { farbe: css("--c-kante"), groesse: g - 1, fett: true });
+      beschriftung(ctx, "M", M.x - 4, M.y + 16, { groesse: g - 2, fett: true, hintergrund: false }); }
+  }
+  if (an.has("schraeg")) {
+    let a, c, s;
+    if (pyr) { let best = null; for (const e of K.E) if (e.art === "schraeg") { const m = (pr[e.i].x + pr[e.j].x) / 2; if (!best || pr[e.i].x > pr[best.i].x) best = e; }
+      a = pr[best.i]; c = pr[best.j]; s = laenge(sub(K.V[best.i], K.V[best.j])); }
+    else { const i = kreisPunktRechts(K, pr); a = pr[i]; c = S0; s = laenge(sub(K.V[i], K.spitze)); }
+    beschriftung(ctx, "s = " + zahl(s, 2) + " cm", (a.x + c.x) / 2 + 12, (a.y + c.y) / 2, { farbe: css("--c-schraeg"), groesse: g - 1, fett: true, ausrichtung: "left" });
+  }
+  if (an.has("mantel")) {
+    // Beschriftung auf der vordersten Seitenfläche
+    let best = -1, bz = -Infinity; K.F.forEach((f, i) => { if (f.art === "mantel" && sicht[i]) { const z = proj(f.sp, k).z; if (z > bz) { bz = z; best = i; } } });
+    if (best >= 0) { const f = K.F[best], q = proj(add(mul(f.sp, 0.8), mul(K.spitze, 0.2)), k);
+      beschriftung(ctx, pyr ? "Seitenfläche" : "Mantel", q.x, q.y, { farbe: css("--c-mantel"), groesse: g - 2, fett: true }); }
+  }
+  if (P.modus === "beide") { const unten = proj(add(K.mitte, v3(0, 0, radiusGrund(K.typ) + 1.6)), k);
+    beschriftung(ctx, pyr ? FORMEN[P.pyr.form].koerper.replace(/^./, c => c.toUpperCase()) : "Kegel", unten.x, unten.y, { groesse: 15, fett: true }); }
+}
+
+/* ===================== Antippen: welcher Teil? ===================== */
+function abstandStrecke(px, py, a, c) {
+  const dx = c.x - a.x, dy = c.y - a.y, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - a.x) * dx + (py - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - a.x - t * dx, py - a.y - t * dy);
+}
+function imPolygon(px, py, pts) {
+  let drin = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], c = pts[j];
+    if ((a.y > py) !== (c.y > py) && px < (c.x - a.x) * (py - a.y) / (c.y - a.y) + a.x) drin = !drin;
+  }
+  return drin;
+}
+function treffer(px, py) {
+  const k = kamDaten(), tol = 10 * (window.matchMedia("(pointer: coarse)").matches ? 1.6 : 1);
+  // vordere Körper zuerst
+  const liste = [...pick].reverse();
+  for (const { K, pr, sicht } of liste) {
+    const S0 = pr[K.iS];
+    if (Math.hypot(px - S0.x, py - S0.y) < tol + 6) return { teil: "spitze", K };
+    if (an.has("hoehe") && abstandStrecke(px, py, S0, proj(K.fuss, k)) < tol) return { teil: "hoehe", K };
+    if (K.typ === "kegel") {
+      const i = kreisPunktRechts(K, pr);
+      if (an.has("kante") && abstandStrecke(px, py, proj(K.mitte, k), pr[i]) < tol) return { teil: "kante", K };
+      if (an.has("schraeg") && abstandStrecke(px, py, S0, pr[i]) < tol) return { teil: "schraeg", K };
+      for (const e of K.E) if (e.art === "linie" && sicht[e.f[0]] !== sicht[e.f[1]] && abstandStrecke(px, py, pr[e.i], pr[e.j]) < tol) return { teil: "schraeg", K };
+    } else {
+      for (const e of K.E) { const sichtbar = sicht[e.f[0]] || sicht[e.f[1]];
+        if ((sichtbar || durchsichtig) && abstandStrecke(px, py, pr[e.i], pr[e.j]) < tol) return { teil: e.art, K }; }
+    }
+    // Flächen: zuerst vordere
+    for (let i = 0; i < K.F.length; i++) if (sicht[i] && imPolygon(px, py, K.F[i].idx.map(j => pr[j])))
+      return { teil: K.F[i].art === "grund" ? "grund" : "mantel", K };
+    if (imPolygon(px, py, K.F[0].idx.map(j => pr[j]))) return { teil: "grund", K };
+  }
+  return null;
+}
+
+/* ===================== Texte ===================== */
+function koerperName(typ) { return typ === "kegel" ? "Kegel" : FORMEN[P.pyr.form].koerper; }
+function grundFormel(typ) {
+  if (typ === "kegel") { const r = P.keg.r; return { kurz: "G = π · r²", lang: `G = π · r² = π · (${zahl(r)} cm)² ≈ ${zahl(Math.PI * r * r, 2)} cm²`, wert: Math.PI * r * r }; }
+  const p = P.pyr, G = grundflaeche(p);
+  if (p.form === 4) return { kurz: "G = a · a", lang: `G = a · a = ${zahl(p.a)} cm · ${zahl(p.a)} cm = ${zahl(G, 2)} cm²`, wert: G };
+  if (p.form === "R") return { kurz: "G = a · b", lang: `G = a · b = ${zahl(p.a)} cm · ${zahl(p.b)} cm = ${zahl(G, 2)} cm²`, wert: G };
+  if (p.form === 3) { const hg = p.a * Math.sqrt(3) / 2;
+    return { kurz: "G = ½ · a · h<sub>a</sub>", lang: `G = ½ · a · h<sub>a</sub> = ½ · ${zahl(p.a)} cm · ${zahl(hg, 2)} cm ≈ ${zahl(G, 2)} cm²`, wert: G }; }
+  return { kurz: "", lang: `G ≈ ${zahl(G, 2)} cm² (${FORMEN[p.form].grund}, zerlegbar in ${p.form} gleiche Dreiecke)`, wert: G };
+}
+function hTyp(typ) { return typ === "kegel" ? P.keg : P.pyr; }
+function erklaerung(teil, typ) {
+  const pyr = typ !== "kegel", p = hTyp(typ), schief = Math.abs(p.v) > 1e-6, name = koerperName(typ);
+  const K = baueKoerper(typ, 0), sk = seitenkanten(K), sMin = Math.min(...sk), sMax = Math.max(...sk);
+  const sText = Math.abs(sMax - sMin) < 0.01 ? `s = ${zahl(sMin, 2)} cm` : `s zwischen ${zahl(sMin, 2)} cm und ${zahl(sMax, 2)} cm`;
+  switch (teil) {
+    case "spitze": return ["Spitze S", `Die Spitze S ist der Punkt ganz oben. Bei der ${pyr ? "Pyramide treffen sich hier alle Seitenkanten" : "Kegel laufen hier alle Mantellinien zusammen"}.`];
+    case "grund": return ["Grundfläche G", (pyr ? `Die Grundfläche G ist die Fläche, auf der die ${name} steht. Hier ist sie ein <b>${FORMEN[p.form].grund}</b>.<br>`
+                                               : `Die Grundfläche G ist die Fläche, auf der der Kegel steht. Sie ist ein <b>Kreis</b>.<br>`) + grundFormel(typ).lang
+                         + `<br><span class="klein">Die Grundfläche liegt unten – drehe den Körper oder schau von unten, um sie ganz zu sehen.</span>`];
+    case "hoehe": return ["Höhe h", `Die Höhe h ist der <b>Abstand der Spitze von der Grundfläche</b>. Sie steht <b>senkrecht</b> (im rechten Winkel ∟) auf der Grundfläche. Hier: h = ${zahl(p.h, 2)} cm.`
+                         + (schief ? `<br>Dieser Körper ist <b>schief</b>: Der Fußpunkt der Höhe liegt nicht in der Mitte${Math.abs(p.v) > radiusGrund(typ) * 0.8 ? " – sogar außerhalb der Grundfläche" : ""}. Die Höhe ist trotzdem der senkrechte Abstand!`
+                                  : `<br>Die Höhe verläuft im Inneren von der Spitze bis zur Mitte ${pyr ? "der Grundfläche" : "M des Kreises"}. Man kann sie nicht direkt mit dem Lineal messen.`)];
+    case "kante": return pyr ? ["Grundkante a", `Eine Grundkante ist eine Seite der Grundfläche. Hier: a = ${zahl(p.a)} cm${p.form === "R" ? `, b = ${zahl(p.b)} cm` : ""}.`]
+                             : ["Radius r", `Der Radius r geht vom Mittelpunkt M der Grundfläche bis zum Rand des Kreises. Hier: r = ${zahl(p.r)} cm. Der Durchmesser ist d = 2 · r = ${zahl(2 * p.r)} cm.`];
+    case "schraeg": return [pyr ? "Seitenkante s" : "Mantellinie s",
+      (pyr ? `Eine Seitenkante verbindet eine Ecke der Grundfläche mit der Spitze. ${sText}.` : `Eine Mantellinie läuft auf dem Mantel vom Rand des Kreises zur Spitze. ${sText}.`)
+      + `<div class="falle"><b>Achtung, Falle:</b> ${pyr ? "Die Seitenkante" : "Die Mantellinie"} ist schräg und <b>länger als die Höhe</b> (h = ${zahl(p.h, 2)} cm). Sie ist <b>nicht</b> die Höhe!</div>`];
+    case "mantel": return pyr ? ["Seitenflächen", `Die Seitenflächen sind <b>Dreiecke</b>. Die ${name} hat ${p.form === "R" ? 4 : p.form} davon. Zusammen bilden sie den <b>Mantel</b>.`]
+                              : ["Mantel", `Der Mantel ist die gebogene Fläche des Kegels. Schneidet man ihn auf und legt ihn flach hin, ist er ein <b>Kreisausschnitt</b> – wie bei der Bastelvorlage.`];
+  }
+  return ["", ""];
+}
+function teilName(teil) {
+  const pyr = P.modus === "pyramide", keg = P.modus === "kegel";
+  return { spitze: "Spitze S", grund: "Grundfläche G", hoehe: "Höhe h",
+           kante: pyr ? "Grundkante a" : keg ? "Radius r" : "Grundkante a / Radius r",
+           schraeg: pyr ? "Seitenkante s" : keg ? "Mantellinie s" : "Seitenkante / Mantellinie s",
+           mantel: pyr ? "Seitenflächen" : keg ? "Mantel" : "Seitenflächen / Mantel" }[teil];
+}
+const TEILFARBE = { spitze: "--c-spitze", grund: "--c-grund", hoehe: "--c-hoehe", kante: "--c-kante", schraeg: "--c-schraeg", mantel: "--c-mantel" };
+
+/* ===================== Bedienfeld ===================== */
+function teileKnoepfe() {
+  const box = $("teile"); box.innerHTML = "";
+  for (const t of TEILE) {
+    const k = document.createElement("button"); k.dataset.teil = t;
+    k.innerHTML = `<span class="punkt" style="background:var(${TEILFARBE[t]})"></span>${teilName(t)}`;
+    k.classList.toggle("aktiv", an.has(t));
+    k.onclick = () => { if (an.has(t)) { an.delete(t); if (zuletzt && zuletzt.teil === t) zuletzt = null; } else { an.add(t); zuletzt = { teil: t, typ: null }; } aktualisieren(); };
+    box.appendChild(k);
+  }
+}
+function erklaerungZeigen() {
+  const box = $("erklaerung");
+  if (!zuletzt) { box.innerHTML = `<b class="titel">Tippe auf einen Teil des Körpers</b>– oder auf einen der Knöpfe oben. Dann siehst du, wie er heißt.`; return; }
+  const typen = zuletzt.typ ? [zuletzt.typ] : P.modus === "beide" ? ["pyramide", "kegel"] : [P.modus];
+  box.innerHTML = typen.map(t => { const [ti, tx] = erklaerung(zuletzt.teil, t);
+    return `<b class="titel" style="color:var(${TEILFARBE[zuletzt.teil]})">${ti}${typen.length > 1 || P.modus === "beide" ? " – " + (t === "kegel" ? "Kegel" : "Pyramide") : ""}</b>${tx}`; }).join("<hr style='border:none;border-top:1px solid var(--rand)'>");
+}
+function messwerteZeigen() {
+  const typen = P.modus === "beide" ? ["pyramide", "kegel"] : [P.modus];
+  let m = "", v = "";
+  for (const t of typen) {
+    const p = hTyp(t), G = grundFormel(t), K = baueKoerper(t, 0), sk = seitenkanten(K);
+    const sMin = Math.min(...sk), sMax = Math.max(...sk), sTxt = Math.abs(sMax - sMin) < 0.01 ? fmt(sMin, 2, "cm") : `${zahl(sMin, 1)} … ${zahl(sMax, 1)} cm`;
+    const kopf = P.modus === "beide" ? `<div style="grid-column:1/-1;background:none;padding:0"><b>${t === "kegel" ? "Kegel" : "Pyramide"}</b></div>` : "";
+    m += kopf + (t === "kegel" ? `<div><b>r</b> = ${fmt(p.r, 2, "cm")}</div>` : `<div><b>a</b> = ${fmt(p.a, 2, "cm")}${p.form === "R" ? `, <b>b</b> = ${fmt(p.b, 2, "cm")}` : ""}</div>`)
+       + `<div><b>G</b> = ${fmt(G.wert, 2, "cm²")}</div><div><b>h</b> = ${fmt(p.h, 2, "cm")}</div>`
+       + `<div><b>s</b> = ${sTxt}</div>`;
+    const V = G.wert * p.h / 3;
+    v += `<div class="rechnung">${P.modus === "beide" ? `<b>${t === "kegel" ? "Kegel" : "Pyramide"}:</b> ` : ""}`
+       + `<i>V</i> = ⅓ · <span style="color:var(--c-grund)"><i>G</i></span> · <span style="color:var(--c-hoehe)"><i>h</i></span>`
+       + ` = ⅓ · <span style="color:var(--c-grund)">${zahl(G.wert, 2)} cm²</span> · <span style="color:var(--c-hoehe)">${zahl(p.h, 2)} cm</span>`
+       + ` ≈ <span class="gross">${zahl(V, 2)} cm³</span></div>`
+       + (huelle ? `<div class="klein">${t === "kegel" ? "Zylinder" : "Prisma"} mit gleicher Grundfläche und Höhe: <i>V</i> = <i>G</i> · <i>h</i> ≈ ${zahl(G.wert * p.h, 2)} cm³ – also 3-mal so viel.</div>` : "");
+  }
+  $("messwerte").innerHTML = m;
+  $("volumen").innerHTML = `<b>Volumen</b>` + v + (P.modus === "beide" ? "" : `<div class="klein">Ändere Grundfläche oder Höhe – das Volumen rechnet sofort mit.</div>`);
+  $("volumen").classList.toggle("versteckt", !zeigeVolumen);
+  $("btnVolumen").textContent = zeigeVolumen ? "Volumen ausblenden" : "Volumen anzeigen";
+  $("btnHuelle").textContent = `${P.modus === "kegel" ? "Zylinder" : P.modus === "pyramide" ? "Prisma" : "Prisma/Zylinder"} drumherum: ${huelle ? "an" : "aus"}`;
+  $("btnHuelle").classList.toggle("aktiv", huelle);
+}
+
+/* Regler (Wert wird genau gespeichert, auch wenn er nicht auf das Raster passt) */
+const R = {};
+function regler(container, { id, name, min, max, schritt, get, set, einheit = "cm" }) {
+  const box = document.createElement("div");
+  box.innerHTML = `<label for="r_${id}">${name} <span class="wert"></span></label>
+                   <input type="range" id="r_${id}" min="${min}" max="${max}" step="${schritt}">`;
+  container.appendChild(box);
+  const inp = box.querySelector("input"), anz = box.querySelector(".wert");
+  const r = { box, zeigen() { inp.value = get(); anz.textContent = fmt(get(), 2, einheit); } };
+  inp.addEventListener("input", () => { set(parseFloat(inp.value)); anz.textContent = fmt(get(), 2, einheit); aktualisieren(); });
+  inp.addEventListener("change", () => { einpassen(); });
+  r.zeigen(); return r;
+}
+R.a = regler($("reglerPyr"), { id: "a", name: "Grundkante a", min: 1, max: 10, schritt: 0.5, get: () => P.pyr.a, set: v => P.pyr.a = v });
+R.b = regler($("reglerPyr"), { id: "b", name: "Grundkante b", min: 1, max: 10, schritt: 0.5, get: () => P.pyr.b, set: v => P.pyr.b = v });
+R.hp = regler($("reglerPyr"), { id: "hp", name: "Höhe h", min: 1, max: 12, schritt: 0.5, get: () => P.pyr.h, set: v => P.pyr.h = v });
+R.vp = regler($("reglerPyr"), { id: "vp", name: "Spitze verschieben (schief)", min: -6, max: 6, schritt: 0.5, get: () => P.pyr.v, set: v => P.pyr.v = v });
+R.r = regler($("reglerKeg"), { id: "r", name: "Radius r", min: 1, max: 6, schritt: 0.5, get: () => P.keg.r, set: v => P.keg.r = v });
+R.hk = regler($("reglerKeg"), { id: "hk", name: "Höhe h", min: 1, max: 12, schritt: 0.5, get: () => P.keg.h, set: v => P.keg.h = v });
+R.vk = regler($("reglerKeg"), { id: "vk", name: "Spitze verschieben (schief)", min: -6, max: 6, schritt: 0.5, get: () => P.keg.v, set: v => P.keg.v = v });
+
+const SYMBOL = {
+  3: '<polygon points="12,3 22,20 2,20"/>', 4: '<rect x="4" y="4" width="16" height="16"/>',
+  R: '<rect x="2" y="7" width="20" height="11"/>', 5: '<polygon points="12,2 22,9.5 18,21 6,21 2,9.5"/>',
+  6: '<polygon points="7,3 17,3 22,12 17,21 7,21 2,12"/>', K: '<circle cx="12" cy="12" r="9.5"/>',
+  V: '<polygon points="7,4 12,20 2,20" /><polygon points="17,4 22,20 12,20" fill="none"/>' };
+for (const f of [3, 4, "R", 5, 6, "K", "V"]) {
+  const k = document.createElement("button"); k.dataset.form = f;
+  const name = f === "K" ? "Kreis (Kegel)" : f === "V" ? "Vergleich" : FORMEN[f].name;
+  k.innerHTML = `<svg viewBox="0 0 24 24" fill="rgba(31,119,180,.35)" stroke="#1b2430" stroke-width="1.6" aria-hidden="true">${SYMBOL[f]}</svg>${name}`;
+  if (f === "V") k.title = "Pyramide und Kegel nebeneinander";
+  k.onclick = () => {
+    // Form wählen beendet den Vergleich; „Vergleich“ ein zweites Mal antippen schaltet ihn wieder aus
+    if (f === "K") P.modus = "kegel";
+    else if (f === "V") P.modus = P.modus === "beide" ? "pyramide" : "beide";
+    else { P.pyr.form = f; P.modus = "pyramide"; }
+    zuletzt = null; aktualisieren(); einpassen(); };
+  $("formwahl").appendChild(k);
+}
+/* Bastelvorlagen: Seitenkante s gegeben -> Höhe h = √(s² − R²) */
+const hAusS = (form, a, s) => { const R0 = a / (2 * Math.sin(Math.PI / form)); return Math.sqrt(s * s - R0 * R0); };
+const PRESETS = [
+  { name: "Quadratische Pyramide (a = 6 cm, s = 6,5 cm)", tun: () => Object.assign(P.pyr, { form: 4, a: 6, h: hAusS(4, 6, 6.5), v: 0 }), modus: "pyramide" },
+  { name: "Dreieckspyramide (a = 8 cm, s = 9 cm)", tun: () => Object.assign(P.pyr, { form: 3, a: 8, h: hAusS(3, 8, 9), v: 0 }), modus: "pyramide" },
+  { name: "Fünfeckpyramide (a = 4,5 cm, s = 6,5 cm)", tun: () => Object.assign(P.pyr, { form: 5, a: 4.5, h: hAusS(5, 4.5, 6.5), v: 0 }), modus: "pyramide" },
+  { name: "Sechseckpyramide (a = 4,5 cm, s = 7 cm)", tun: () => Object.assign(P.pyr, { form: 6, a: 4.5, h: hAusS(6, 4.5, 7), v: 0 }), modus: "pyramide" },
+  { name: "Kegel (r = 4 cm, s = 9 cm)", tun: () => Object.assign(P.keg, { r: 4, h: Math.sqrt(81 - 16), v: 0 }), modus: "kegel" },
+];
+for (const p of PRESETS) {
+  const k = document.createElement("button"); k.textContent = p.name;
+  k.onclick = () => { p.tun(); if (P.modus !== "beide") P.modus = p.modus; aktualisieren(); einpassen(); };
+  $("presets").appendChild(k);
+}
+const ANSICHTEN = [
+  { name: "Schräg von oben", yaw: -0.55, pitch: 0.38 }, { name: "Von vorne", yaw: 0, pitch: 0 },
+  { name: "Von der Seite", yaw: -Math.PI / 2, pitch: 0 }, { name: "Von oben", yaw: 0, pitch: Math.PI / 2 - 0.001 },
+  { name: "Von unten", yaw: -0.55, pitch: -0.6 },
+];
+for (const a of ANSICHTEN) {
+  const k = document.createElement("button"); k.textContent = a.name;
+  k.onclick = () => { drehenSetzen(false); kam.ziel = { yaw: a.yaw, pitch: a.pitch }; };
+  $("ansichten").appendChild(k);
+}
+
+function aktualisieren() {
+  document.querySelectorAll("#formwahl button").forEach(k => { const f = k.dataset.form;
+    k.classList.toggle("aktiv", f === "V" ? P.modus === "beide" : f === "K" ? P.modus === "kegel" : P.modus === "pyramide" && String(P.pyr.form) === f); });
+  const gName = { 3: "Dreieck", 4: "Quadrat", R: "Rechteck", 5: "Fünfeck", 6: "Sechseck" }[P.pyr.form];
+  $("koerperTitel").innerHTML = P.modus === "kegel" ? `Kegel <span>– Grundfläche: Kreis</span>`
+    : P.modus === "pyramide" ? `${FORMEN[P.pyr.form].koerper.replace(/^./, c => c.toUpperCase())} <span>– Grundfläche: ${gName}</span>`
+    : `Vergleich <span>– ${FORMEN[P.pyr.form].koerper} und Kegel</span>`;
+  R.b.box.classList.toggle("versteckt", P.pyr.form !== "R");
+  R.a.box.querySelector("label").firstChild.textContent = P.pyr.form === "R" ? "Grundkante a " : "Grundkante a ";
+  $("gruppePyr").classList.toggle("versteckt", P.modus === "kegel");
+  $("gruppeKeg").classList.toggle("versteckt", P.modus === "pyramide");
+  for (const r of Object.values(R)) r.zeigen();
+  teileKnoepfe(); erklaerungZeigen(); messwerteZeigen();
+  $("btnDurch").textContent = `Durchsichtig: ${durchsichtig ? "an" : "aus"}`; $("btnDurch").classList.toggle("aktiv", durchsichtig);
+}
+function drehenSetzen(w) { drehen = w; $("btnDrehen").textContent = `⟳ Drehen: ${drehen ? "an" : "aus"}`; $("btnDrehen").classList.toggle("aktiv", drehen); }
+$("btnDrehen").onclick = () => drehenSetzen(!drehen);
+$("btnDurch").onclick = () => { durchsichtig = !durchsichtig; aktualisieren(); };
+$("btnVolumen").onclick = () => { zeigeVolumen = !zeigeVolumen; messwerteZeigen(); };
+$("btnHuelle").onclick = () => { huelle = !huelle; messwerteZeigen(); };
+$("btnAlle").onclick = () => { TEILE.forEach(t => an.add(t)); aktualisieren(); };
+$("btnKeine").onclick = () => { an.clear(); zuletzt = null; aktualisieren(); };
+$("btnPNG").onclick = () => speichern("pyramide_kegel.png", $("szene").toDataURL("image/png"));
+$("btnVoll").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnGross").onclick = () => { document.body.classList.toggle("gross"); $("btnGross").classList.toggle("aktiv"); };
+
+/* ===================== Drehen, Zoomen, Antippen ===================== */
+const zeiger = new Map(); let start = null, pinch = null, bewegt = 0;
+const cv = $("szene");
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 1) { start = { x: e.clientX, y: e.clientY }; bewegt = 0; }
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: kam.zoom }; bewegt = 99; }
+});
+cv.addEventListener("pointermove", e => {
+  if (!zeiger.has(e.pointerId)) return;
+  const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2 && pinch) { const [a, b] = [...zeiger.values()];
+    kam.zoom = Math.max(0.4, Math.min(3, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); return; }
+  const dx = e.clientX - alt.x, dy = e.clientY - alt.y; bewegt += Math.abs(dx) + Math.abs(dy);
+  if (bewegt > 6) { cv.classList.add("zieht"); drehenSetzen(false); kam.ziel = null;
+    kam.yaw -= dx * 0.01; kam.pitch = Math.max(-1.45, Math.min(Math.PI / 2 - 0.001, kam.pitch + dy * 0.01)); }
+});
+const loslassen = e => {
+  if (!zeiger.has(e.pointerId)) return; zeiger.delete(e.pointerId); cv.classList.remove("zieht");
+  if (zeiger.size < 2) pinch = null;
+  if (zeiger.size === 0 && bewegt <= 6 && e.type === "pointerup") {
+    const r = cv.getBoundingClientRect(), t = treffer(e.clientX - r.left, e.clientY - r.top);
+    if (t) { an.add(t.teil); zuletzt = { teil: t.teil, typ: t.K.typ }; drehenSetzen(false); aktualisieren(); }
+  }
+};
+cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
+cv.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = Math.max(0.4, Math.min(3, kam.zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.key !== " ") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); drehenSetzen(!drehen); }
+  else if (k === "arrowleft") { drehenSetzen(false); kam.yaw += 0.15; } else if (k === "arrowright") { drehenSetzen(false); kam.yaw -= 0.15; }
+  else if (k === "arrowup") { kam.pitch = Math.min(Math.PI / 2 - 0.001, kam.pitch + 0.1); } else if (k === "arrowdown") { kam.pitch = Math.max(-1.45, kam.pitch - 0.1); }
+  else if (k === "d") $("btnDurch").click(); else if (k === "v") $("btnVolumen").click();
+  else if (k === "r") { kam.zoom = 1; kam.ziel = { yaw: -0.55, pitch: 0.38 }; }
+  else if (k === "g") $("btnGross").click(); else if (k === "f") $("btnVoll").click();
+});
+
+/* ===================== Schritt für Schritt ===================== */
+function zustand({ modus, teile = [], teil = null, durch = false, ansicht = { yaw: -0.55, pitch: 0.38 }, dreh = false, vorher, mitHuelle = false }) {
+  return () => { if (vorher) vorher(); P.modus = modus; an.clear(); teile.forEach(t => an.add(t)); durchsichtig = durch; huelle = mitHuelle;
+    zuletzt = teil ? { teil, typ: modus === "beide" ? null : modus } : null; drehenSetzen(dreh); kam.ziel = dreh ? null : ansicht; aktualisieren(); einpassen(); };
+}
+const geradePyr = () => Object.assign(P.pyr, { form: 4, a: 6, h: hAusS(4, 6, 6.5), v: 0 });
+const geraderKeg = () => Object.assign(P.keg, { r: 4, h: Math.sqrt(65), v: 0 });
+const SCHRITTE = [
+  { text: "Das ist eine <b>quadratische Pyramide</b> – so wie unsere Bastelvorlage. Schau sie dir von allen Seiten an. Du kannst sie mit Maus oder Finger drehen.",
+    tun: zustand({ modus: "pyramide", dreh: true, vorher: geradePyr }) },
+  { text: "Die Pyramide steht auf ihrer <b style='color:var(--c-grund)'>Grundfläche G</b>. Hier ist sie ein Quadrat. Von unten siehst du sie ganz.",
+    tun: zustand({ modus: "pyramide", teile: ["grund"], teil: "grund", ansicht: { yaw: -0.55, pitch: -0.6 }, vorher: geradePyr }) },
+  { text: "Ganz oben ist die <b>Spitze S</b>. Dort treffen sich alle Seitenkanten.",
+    tun: zustand({ modus: "pyramide", teile: ["grund", "spitze"], teil: "spitze", vorher: geradePyr }) },
+  { text: "Die <b style='color:var(--c-hoehe)'>Höhe h</b> ist der Abstand der Spitze von der Grundfläche. Sie steht <b>senkrecht</b> auf der Grundfläche (rechter Winkel ∟) und liegt im Inneren.",
+    tun: zustand({ modus: "pyramide", teile: ["grund", "spitze", "hoehe"], teil: "hoehe", durch: true, vorher: geradePyr }) },
+  { text: "Von vorne sieht man die Höhe in ihrer echten Länge: von der Spitze genau senkrecht nach unten.",
+    tun: zustand({ modus: "pyramide", teile: ["grund", "spitze", "hoehe"], teil: "hoehe", durch: true, ansicht: { yaw: 0, pitch: 0 }, vorher: geradePyr }) },
+  { text: "<b>Achtung, Falle:</b> Die <b style='color:var(--c-schraeg)'>Seitenkante s</b> ist schräg und länger als die Höhe. Sie ist <b>nicht</b> die Höhe!",
+    tun: zustand({ modus: "pyramide", teile: ["grund", "hoehe", "schraeg"], teil: "schraeg", durch: true, vorher: geradePyr }) },
+  { text: "Jetzt der <b>Kegel</b>: Seine <b style='color:var(--c-grund)'>Grundfläche G</b> ist ein Kreis mit dem <b style='color:var(--c-kante)'>Radius r</b>.",
+    tun: zustand({ modus: "kegel", teile: ["grund", "kante"], teil: "grund", vorher: geraderKeg }) },
+  { text: "Auch beim Kegel geht die <b style='color:var(--c-hoehe)'>Höhe h</b> senkrecht von der Spitze nach unten – genau zum Mittelpunkt M des Kreises.",
+    tun: zustand({ modus: "kegel", teile: ["grund", "kante", "hoehe", "spitze"], teil: "hoehe", durch: true, vorher: geraderKeg }) },
+  { text: "Die <b style='color:var(--c-schraeg)'>Mantellinie s</b> ist schräg – wieder länger als h. Höhe h, Radius r und Mantellinie s bilden ein <b>rechtwinkliges Dreieck</b>.",
+    tun: zustand({ modus: "kegel", teile: ["kante", "hoehe", "schraeg"], teil: "schraeg", durch: true, ansicht: { yaw: 0, pitch: 0.05 }, vorher: geraderKeg }) },
+  { text: "Eine <b>schiefe</b> Pyramide: Die Spitze ist verschoben. Die <b style='color:var(--c-hoehe)'>Höhe</b> ist trotzdem der <b>senkrechte</b> Abstand zur Grundfläche – ihr Fußpunkt liegt jetzt neben der Mitte.",
+    tun: zustand({ modus: "pyramide", teile: ["grund", "hoehe"], teil: "hoehe", durch: true, ansicht: { yaw: -0.2, pitch: 0.2 }, vorher: () => Object.assign(P.pyr, { form: 4, a: 6, h: 5, v: 4 }) }) },
+  { text: "Für das <b>Volumen</b> brauchst du nur zwei Dinge: die <b style='color:var(--c-grund)'>Grundfläche G</b> und die <b style='color:var(--c-hoehe)'>Höhe h</b>. Dann gilt bei Pyramide <i>und</i> Kegel: <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>. Ändere unten Grundfläche und Höhe und beobachte das Volumen.",
+    tun: zustand({ modus: "beide", teile: ["grund", "hoehe"], durch: true, vorher: () => { geradePyr(); geraderKeg(); zeigeVolumen = true; } }) },
+  { text: "Warum ⅓? Um die Pyramide passt genau ein <b>Prisma</b>, um den Kegel ein <b>Zylinder</b> – mit gleicher Grundfläche und gleicher Höhe. Die Spitzkörper haben nur ein Drittel von deren Volumen.",
+    tun: zustand({ modus: "beide", teile: ["grund", "hoehe"], mitHuelle: true, vorher: () => { geradePyr(); geraderKeg(); zeigeVolumen = true; } }) },
+];
+let si = 0;
+function schrittZeigen() {
+  $("schrittNr").textContent = `Schritt ${si + 1} von ${SCHRITTE.length}`; $("schrittText").innerHTML = SCHRITTE[si].text;
+  SCHRITTE[si].tun(); $("btnZurueck").disabled = si === 0; $("btnWeiter").disabled = si === SCHRITTE.length - 1;
+}
+$("btnSchrittmodus").onclick = () => { $("schritte").classList.add("an"); si = 0; schrittZeigen(); $("steuerKarte").scrollIntoView({ block: "nearest" }); };
+$("btnSchrittEnde").onclick = () => $("schritte").classList.remove("an");
+$("btnZurueck").onclick = () => { if (si > 0) { si--; schrittZeigen(); } };
+$("btnWeiter").onclick = () => { if (si < SCHRITTE.length - 1) { si++; schrittZeigen(); } };
+
+/* ===================== Erklärung ===================== */
+$("infoText").innerHTML = `
+  <p>Du siehst eine <b>Pyramide</b> und einen <b>Kegel</b> in 3D. Beide sind <b>Spitzkörper</b>: Sie haben eine
+  <b style="color:var(--c-grund)">Grundfläche G</b> und eine <b>Spitze S</b>.</p>
+  <p>Die <b style="color:var(--c-hoehe)">Höhe h</b> ist der senkrechte Abstand der Spitze von der Grundfläche.
+  Sie ist <b>nicht</b> die Seitenkante bzw. Mantellinie <i>s</i> – die ist schräg und länger.</p>
+  <p>Volumen: <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>. Pyramide: <i>G</i> = <i>a</i> · <i>a</i> (Quadrat) oder <i>a</i> · <i>b</i> (Rechteck).
+  Kegel: <i>G</i> = π · <i>r</i>².</p>
+  <p class="klein">Die Voreinstellungen haben die Maße der Bastelvorlagen. Dort ist die Seitenkante bzw. Mantellinie <i>s</i> gegeben;
+  die Höhe ist daraus mit dem Satz des Pythagoras berechnet (z. B. Kegel: h = √(9² − 4²) ≈ 8,06 cm).</p>`;
+
+/* ===================== Start ===================== */
+function bild() {
+  if (drehen) kam.yaw -= 0.004;
+  if (kam.ziel) { // weich zur Zielansicht
+    let d = kam.ziel.yaw - kam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    kam.yaw += d * 0.12; kam.pitch += (kam.ziel.pitch - kam.pitch) * 0.12;
+    if (Math.abs(d) < 0.002 && Math.abs(kam.ziel.pitch - kam.pitch) < 0.002) { kam.yaw = kam.ziel.yaw; kam.pitch = kam.ziel.pitch; kam.ziel = null; }
+  }
+  zeichne(); requestAnimationFrame(bild);
+}
+aktualisieren(); einpassen(); drehenSetzen(true); requestAnimationFrame(bild);
+</script>
+</body>
+</html>
