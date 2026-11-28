@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woher kommt das ⅓? – Umfüllversuch</title>
+<!--
+  Woher kommt das 1/3 in V = 1/3 · G · h?
+  Modus 1: Umfüllversuch mit Wasser (Prisma bzw. Zylinder und drei Pyramiden bzw. Kegel mit gleicher G und h),
+           in beide Richtungen. Wasserstand wird beim Kippen exakt berechnet (Schnitt des Gefäßes mit einer
+           waagerechten Ebene, Volumen per Halbierungsverfahren), Wasser läuft über den tiefsten Randpunkt aus.
+  Modus 2: Ein Würfel wird in drei gleiche Pyramiden zerlegt.
+  Eine Datei, offline, keine externen Einbindungen. Eigene kleine 3D-Darstellung mit Canvas 2D.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-prisma: #1f5c99; --c-pyr: #c0560a; --c-hoehe: #c62828; --c-grund: #1f77b4;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift); font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .6em; padding: .5em 1em; background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  header button.aktiv { background: #fff; color: var(--akzent); outline: none; }
+  main { display: grid; gap: .8em; padding: .8em; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene steuerung" "diagramm regler" "info info"; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "szene" "steuerung" "diagramm" "regler" "info"; } }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: 0 0 .4em; color: var(--text2); font-weight: 600; }
+  #szeneKarte { grid-area: szene; } #steuerKarte { grid-area: steuerung; } #diagrammKarte { grid-area: diagramm; }
+  #reglerKarte { grid-area: regler; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 60vh; min-height: 330px; cursor: grab; border-radius: 8px; background: linear-gradient(#fbfcfe, #eef2f7); }
+  #szene.zieht { cursor: grabbing; }
+  #diagramm { height: 270px; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em; border-radius: 8px;
+           border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  #richtung button { flex: 1 1 12em; }
+  #schritte { margin: .6em 0; padding: .6em .8em; border-left: 6px solid var(--akzent); background: #eef4fb; border-radius: 6px; }
+  #schrittNr { color: var(--text2); font-weight: 600; }
+  #schrittText { font-size: 1.12em; margin: .3em 0 .5em; min-height: 4.2em; }
+  #schrittText .nachher { display: block; margin-top: .45em; padding: .35em .55em; background: #fff7e6; border: 2px solid #f0b445; border-radius: 6px; }
+  .messwerte { display: grid; gap: .35em; font-variant-numeric: tabular-nums; }
+  .mw { display: grid; grid-template-columns: 8.5em 1fr auto; gap: .5em; align-items: center; background: var(--flaeche); border-radius: 6px; padding: .25em .5em; }
+  .mw .balken { height: 1em; background: #dde5ee; border-radius: 4px; overflow: hidden; position: relative; }
+  .mw .balken i { display: block; height: 100%; background: #2f8ad8; }
+  .mw .balken.drittel { background: repeating-linear-gradient(90deg, #dde5ee 0 calc(33.333% - 2px), #8a97a6 calc(33.333% - 2px) 33.333%); }
+  .mw .anteil { font-weight: 700; min-width: 3.2em; text-align: right; }
+  #ergebnis { margin-top: .6em; padding: .55em .8em; border-radius: 8px; background: #fff7e6; border: 2px solid #f0b445; }
+  #ergebnis .formel { font-size: 1.25em; font-weight: 700; margin: .15em 0; }
+  .regler { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .4em 1.4em; }
+  .regler label { display: block; font-weight: 600; margin-top: .3em; }
+  .regler .wert { float: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 2.2em; accent-color: var(--akzent); }
+  .abschnitt { margin-top: .7em; }
+  .abschnitt > b { display: block; margin-bottom: .3em; color: var(--text2); }
+  #formwahl button { display: inline-flex; align-items: center; gap: .35em; padding: .4em .6em; }
+  #formwahl svg { width: 1.3em; height: 1.3em; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .klein { color: var(--text2); font-size: .85em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em; font-size: .85em; background: var(--flaeche); }
+  .versteckt { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Woher kommt das ⅓ in <i>V</i> = ⅓ · <i>G</i> · <i>h</i>?</h1>
+  <button id="modusWasser" class="aktiv" title="Umfüllversuch mit Wasser">💧 Umfüllversuch</button>
+  <button id="modusWuerfel" title="Würfel in drei Pyramiden zerlegen">🧊 Würfel zerlegen</button>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+
+<main>
+  <section class="karte" id="szeneKarte">
+    <canvas id="szene" aria-label="Versuch in 3D"></canvas>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger · <kbd>R</kbd> Ansicht zurücksetzen</p>
+  </section>
+
+  <section class="karte" id="steuerKarte">
+    <div id="richtungBox">
+      <h2>Was wird umgefüllt?</h2>
+      <div class="zeile" id="richtung">
+        <button data-r="A" id="rA"></button>
+        <button data-r="B" id="rB"></button>
+      </div>
+    </div>
+    <div id="schritte">
+      <div id="schrittNr"></div>
+      <div id="schrittText"></div>
+      <div class="zeile">
+        <button id="btnZurueck" title="Schritt zurück (←)">◀ zurück</button>
+        <button id="btnWeiter" class="haupt" title="Nächster Schritt (→ oder Leertaste)">weiter ▶</button>
+        <button id="btnAlles" title="Alle Schritte nacheinander abspielen">▶▶ alles abspielen</button>
+        <button id="btnNeu" title="Von vorne (N)">↺ neu</button>
+      </div>
+    </div>
+    <h2 id="mwTitel">Wie viel Wasser ist wo?</h2>
+    <div class="messwerte" id="messwerte"></div>
+    <div id="ergebnis" class="versteckt"></div>
+  </section>
+
+  <section class="karte" id="diagrammKarte">
+    <h2>Füllhöhe und Wassermenge</h2>
+    <canvas id="diagramm" aria-label="Diagramm Füllhöhe und Volumen"></canvas>
+    <p class="klein" id="diagrammText"></p>
+  </section>
+
+  <section class="karte" id="reglerKarte">
+    <h2>Einstellungen</h2>
+    <div id="formBox">
+      <b class="klein">Form der Grundfläche:</b>
+      <div class="zeile" id="formwahl"></div>
+    </div>
+    <div class="regler abschnitt" id="reglerBox"></div>
+    <div class="abschnitt zeile">
+      <button id="btnMarken" class="aktiv">⅓-Markierungen: an</button>
+      <button id="btnMasse" class="aktiv">G und h zeigen: an</button>
+      <button id="btnPNG" title="Bild speichern">Bild speichern (PNG)</button>
+    </div>
+    <p class="klein">Wenn du Form oder Maße änderst, beginnt der Versuch von vorne.</p>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <div id="infoText"></div>
+    </details>
+    <p class="klein">Tastatur: <kbd>→</kbd> oder <kbd>Leertaste</kbd> weiter / Pause · <kbd>←</kbd> zurück · <kbd>N</kbd> neu ·
+      <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fs = px => Math.round(px * (document.body.classList.contains("gross") ? 1.3 : 1));
+function fmt(x, stellen = 2, einheit = "") {
+  if (!isFinite(x)) return "–";
+  const s = x.toLocaleString("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+  return einheit ? s + " " + einheit : s;
+}
+function zahl(x, n = 2) { const r = Math.round(x * 10 ** n) / 10 ** n; return r.toLocaleString("de-DE", { maximumFractionDigits: n }); }
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false); new ResizeObserver(() => anpassen()).observe(canvas);
+  return obj;
+}
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center", grundlinie = "middle", fett = false, hintergrund = true } = {}) {
+  ctx.save(); groesse = fs(groesse); ctx.font = `${fett ? "700 " : ""}${groesse}px ${css("--schrift")}`;
+  ctx.textAlign = ausrichtung; ctx.textBaseline = grundlinie;
+  const m = ctx.measureText(text), pad = 3;
+  const x0 = ausrichtung === "center" ? x - m.width / 2 : ausrichtung === "right" ? x - m.width : x;
+  if (hintergrund) { ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.strokeStyle = farbe; ctx.lineWidth = 1.2; ctx.beginPath();
+    const args = [x0 - pad - 2, y - groesse * 0.62 - pad, m.width + 2 * pad + 4, groesse * 1.24 + 2 * pad];
+    ctx.roundRect ? ctx.roundRect(...args, 5) : ctx.rect(...args); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = farbe; ctx.fillText(text, x, y); ctx.restore();
+}
+function speichern(name, inhalt) { const a = document.createElement("a"); a.href = inhalt; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const glatt = u => u * u * (3 - 2 * u);
+const grosser = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* Vektoren */
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const kreuz = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+const mitte = pts => mul(pts.reduce((s, p) => add(s, p), v3(0, 0, 0)), 1 / pts.length);
+
+/* ===================== Einstellungen ===================== */
+const FORMEN = {
+  Q: { name: "Quadrat", kante: "a", def: 6,
+       w: { P: "Quader", Pd: "der Quader", Pa: "den Quader", Pdat: "dem Quader", Pgen: "des Quaders", Y: "Pyramide", Yd: "die Pyramide", Ypl: "Pyramiden", Yein: "eine Pyramide", Ypron: "sie", Yf: "Pyramidenfüllungen", Ysym: "Pyramide" } },
+  D: { name: "Dreieck", kante: "a", def: 7,
+       w: { P: "Prisma", Pd: "das Prisma", Pa: "das Prisma", Pdat: "dem Prisma", Pgen: "des Prismas", Y: "Pyramide", Yd: "die Pyramide", Ypl: "Pyramiden", Yein: "eine Pyramide", Ypron: "sie", Yf: "Pyramidenfüllungen", Ysym: "Pyramide" } },
+  S: { name: "Sechseck", kante: "a", def: 3.5,
+       w: { P: "Prisma", Pd: "das Prisma", Pa: "das Prisma", Pdat: "dem Prisma", Pgen: "des Prismas", Y: "Pyramide", Yd: "die Pyramide", Ypl: "Pyramiden", Yein: "eine Pyramide", Ypron: "sie", Yf: "Pyramidenfüllungen", Ysym: "Pyramide" } },
+  K: { name: "Kreis", kante: "r", def: 3.4,
+       w: { P: "Zylinder", Pd: "der Zylinder", Pa: "den Zylinder", Pdat: "dem Zylinder", Pgen: "des Zylinders", Y: "Kegel", Yd: "der Kegel", Ypl: "Kegel", Yein: "ein Kegel", Ypron: "er", Yf: "Kegelfüllungen", Ysym: "Kegel" } },
+};
+const E = { modus: "wasser", form: "Q", a: 6, h: 9, wa: 6, tempo: 1, richtung: "A", marken: true, masse: true };
+const W = () => FORMEN[E.form].w;
+const STAND = 0.8;                 // Spitze der Pyramide steht 0,8 cm über dem Tisch (im Ständer)
+
+/* ===================== Geometrie der Gefäße ===================== */
+function grundPolygon() {
+  const a = E.a, P = [];
+  if (E.form === "Q") return [[a / 2, a / 2], [a / 2, -a / 2], [-a / 2, -a / 2], [-a / 2, a / 2]];
+  if (E.form === "D") { const R = a / Math.sqrt(3); for (let k = 0; k < 3; k++) P.push([R * Math.cos(2 * Math.PI * k / 3), R * Math.sin(2 * Math.PI * k / 3)]); return P; }
+  if (E.form === "S") { for (let k = 0; k < 6; k++) { const t = Math.PI / 6 + Math.PI * k / 3; P.push([a * Math.cos(t), a * Math.sin(t)]); } return P; }
+  for (let k = 0; k < 96; k++) P.push([a * Math.cos(2 * Math.PI * k / 96), a * Math.sin(2 * Math.PI * k / 96)]);
+  return P;
+}
+function flaecheInhalt(P) { let s = 0; for (let i = 0; i < P.length; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length]; s += x1 * z2 - x2 * z1; } return Math.abs(s) / 2; }
+function inkreis(P) { let r = Infinity; for (let i = 0; i < P.length; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length];
+  r = Math.min(r, Math.abs(x1 * z2 - x2 * z1) / Math.hypot(x2 - x1, z2 - z1)); } return r; }
+/** Lokales Gefäß: y nach oben, Boden bzw. Spitze bei y = 0, offener Rand bei y = h */
+function baueGefaess(typ) {
+  const P = grundPolygon(), n = P.length, h = E.h, G = flaecheInhalt(P);
+  const T = P.map(([x, z]) => v3(x, h, z));
+  const glas = [], kanten = [];
+  let B = null, A = null;
+  if (typ === "prisma") {
+    B = P.map(([x, z]) => v3(x, 0, z));
+    glas.push([...B]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; glas.push([B[i], B[j], T[j], T[i]]); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+      kanten.push({ a: B[i], b: B[j], art: "boden", f: [0, 1 + i] });
+      kanten.push({ a: T[i], b: T[j], art: "rand", f: [1 + i] });
+      kanten.push({ a: B[i], b: T[i], art: "seite", f: [1 + (i - 1 + n) % n, 1 + i] }); }
+  } else {
+    A = v3(0, 0, 0);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; glas.push([A, T[i], T[j]]); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+      kanten.push({ a: T[i], b: T[j], art: "rand", f: [i] });
+      kanten.push({ a: A, b: T[i], art: "seite", f: [(i - 1 + n) % n, i] }); }
+  }
+  const huelle = [...glas, [...T]];
+  const zentrum = typ === "prisma" ? v3(0, h / 2, 0) : v3(0, 0.75 * h, 0);
+  const R = Math.max(...P.map(([x, z]) => Math.hypot(x, z)));
+  // Proben auf allen Kanten (für den Abstand zu anderen Gefäßen beim Gießen)
+  const proben = [];
+  for (const k of kanten) for (let t = 0; t <= 1.0001; t += 0.2) proben.push(add(k.a, mul(sub(k.b, k.a), t)));
+  return { typ, P, n, h, G, T, glas, huelle, kanten, zentrum, R, rin: inkreis(P), rund: E.form === "K",
+           cap: typ === "prisma" ? G * h : G * h / 3, proben, _c: new Map() };
+}
+/** Kippen um die z-Achse; s = +1: der Rand kippt nach rechts, s = −1: nach links */
+function rot(p, th, s) {
+  const c = Math.cos(th), sn = Math.sin(th);
+  return s > 0 ? v3(p.x * c + p.y * sn, -p.x * sn + p.y * c, p.z) : v3(p.x * c - p.y * sn, p.x * sn + p.y * c, p.z);
+}
+function rotHuelle(g, th, s) {
+  const key = "r" + th.toFixed(6) + "|" + s;
+  if (g._c.has(key)) return g._c.get(key);
+  if (g._c.size > 60) g._c.clear();
+  const H = g.huelle.map(f => f.map(p => rot(p, th, s))); g._c.set(key, H);
+  return H;
+}
+/** Konvexes Polyeder (Flächenliste) unterhalb der Ebene y = c abschneiden */
+function schneideUnten(flaechen, c) {
+  const aus = [], schnitt = [];
+  for (const f of flaechen) {
+    const r = [];
+    for (let i = 0; i < f.length; i++) {
+      const P = f[i], Q = f[(i + 1) % f.length], iP = P.y <= c, iQ = Q.y <= c;
+      if (iP) r.push(P);
+      if (iP !== iQ) { const t = (c - P.y) / (Q.y - P.y), I = v3(P.x + t * (Q.x - P.x), c, P.z + t * (Q.z - P.z)); r.push(I); schnitt.push(I); }
+    }
+    if (r.length >= 3) aus.push({ pts: r, deckel: false });
+  }
+  if (schnitt.length >= 3) {
+    const m = mitte(schnitt);
+    schnitt.sort((p, q) => Math.atan2(p.z - m.z, p.x - m.x) - Math.atan2(q.z - m.z, q.x - m.x));
+    const d = [];
+    for (const p of schnitt) if (!d.length || Math.hypot(p.x - d[d.length - 1].x, p.z - d[d.length - 1].z) > 1e-7) d.push(p);
+    if (d.length > 2 && Math.hypot(d[0].x - d[d.length - 1].x, d[0].z - d[d.length - 1].z) < 1e-7) d.pop();
+    if (d.length >= 3) aus.push({ pts: d, deckel: true });
+  }
+  return aus;
+}
+function volumen(fl) {
+  if (!fl.length) return 0;
+  const alle = fl.flatMap(f => f.pts), ref = mitte(alle); let V = 0;
+  for (const f of fl) { const p0 = sub(f.pts[0], ref);
+    for (let i = 1; i < f.pts.length - 1; i++) V += Math.abs(dot(p0, kreuz(sub(f.pts[i], ref), sub(f.pts[i + 1], ref)))) / 6; }
+  return V;
+}
+/** Wasserkörper (in gedrehten lokalen Koordinaten) für Volumen V bei Neigung th */
+function wasserKoerper(g, V, th, s) {
+  if (V <= g.cap * 1e-6) return null;
+  const key = "w" + V.toFixed(5) + "|" + th.toFixed(6) + "|" + s;
+  if (g._c.has(key)) return g._c.get(key);
+  const H = rotHuelle(g, th, s);
+  let lo = Infinity, hi = -Infinity;
+  for (const f of H) for (const p of f) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+  for (let i = 0; i < 44; i++) { const m = (lo + hi) / 2; if (volumen(schneideUnten(H, m)) < V) lo = m; else hi = m; }
+  const c = (lo + hi) / 2;
+  const w = { c, flaechen: schneideUnten(H, c) }; g._c.set(key, w);
+  return w;
+}
+/** Wie viel Wasser passt bei Neigung th höchstens hinein (bis zum tiefsten Randpunkt)? */
+function fassung(g, th, s) {
+  if (th < 1e-9) return g.cap;
+  const H = rotHuelle(g, th, s), rm = Math.min(...g.T.map(p => rot(p, th, s).y));
+  return volumen(schneideUnten(H, rm));
+}
+/** Ausgusspunkt: Mitte der Randpunkte, die beim Kippen ganz unten liegen */
+function ausguss(g, s) {
+  const mx = Math.max(...g.T.map(p => s * p.x)), pts = g.T.filter(p => s * p.x > mx - 1e-6);
+  return mitte(pts);
+}
+
+/* ===================== Zustand des Versuchs ===================== */
+let GEO = null;                    // { prisma, pyr }
+const Z = { V: [0, 0, 0, 0], pose: [], hahn: null, strahl: null };
+const geo = j => j === 0 ? GEO.prisma : GEO.pyr;
+let ABST = 10;
+function heimX(j) { return (j - 1.5) * ABST; }
+function heimPose(j) { return { x: heimX(j), y: j === 0 ? 0 : STAND, th: 0, s: 1 }; }
+function oben(j) { return (j === 0 ? 0 : STAND) + E.h; }
+function geometrieNeu() {
+  GEO = { prisma: baueGefaess("prisma"), pyr: baueGefaess("pyr") };
+  ABST = 2 * GEO.prisma.R + Math.max(2.5, GEO.prisma.R * 0.9);
+}
+
+/* Planung des Gießens: Ausguss über dem Ziel, Gefäß stößt nirgends an */
+function planeGiessen(q, z) {
+  const g = geo(q), s = Math.sign(heimX(z) - heimX(q)), sp = ausguss(g, s);
+  const xs = heimX(z) - s * 0.35 * geo(z).rin;
+  const Vq = Z.V[q], soll = q === 0 ? Math.max(0, Vq - GEO.pyr.cap) : 0;
+  // Winkel, bei dem nichts mehr im Gefäß bleibt
+  let th0 = 0; while (th0 < Math.PI * 0.97 && fassung(g, th0, s) > g.cap * 1e-6) th0 += Math.PI / 360;
+  let thEnde;
+  if (soll <= g.cap * 1e-6) thEnde = Math.min(th0 + 0.12, Math.PI * 0.97);
+  else { let lo = 0, hi = th0; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (fassung(g, m, s) > soll) lo = m; else hi = m; } thEnde = (lo + hi) / 2; }
+  // Hindernisse: alle anderen Gefäße (und Ständer) an ihrem Platz
+  const hin = [];
+  for (let j = 0; j < 4; j++) {
+    if (j === q) { if (j > 0) hin.push({ x0: heimX(j) - g.R * 0.5 - 1.2, x1: heimX(j) + g.R * 0.5 + 1.2, top: STAND + 0.5 * E.h + 0.3 }); continue; }
+    hin.push({ x0: heimX(j) - geo(j).R - 0.3, x1: heimX(j) + geo(j).R + 0.3, top: oben(j) + 0.4 });
+  }
+  const N = Math.max(2, Math.ceil(thEnde / (Math.PI / 180))), req = [];
+  for (let k = 0; k <= N; k++) {
+    const th = thEnde * k / N, spr = rot(sp, th, s); let y = oben(z) + 0.7;
+    for (const p of g.proben) { const r = rot(p, th, s), rx = r.x - spr.x, ry = r.y - spr.y, wx = xs + rx;
+      y = Math.max(y, 0.3 - ry);
+      for (const o of hin) if (wx > o.x0 && wx < o.x1) y = Math.max(y, o.top - ry); }
+    req.push(y);
+  }
+  for (let k = N - 1; k >= 0; k--) req[k] = Math.max(req[k], req[k + 1]);   // beim Kippen nur sinken
+  const ys = th => { const f = Math.max(0, Math.min(N, th / thEnde * N)), i = Math.min(N - 1, Math.floor(f)); return req[i] + (req[i + 1] - req[i]) * (f - i); };
+  return { s, xs, thEnde, soll,
+    pose: th => { const spr = rot(sp, th, s); return { x: xs - spr.x, y: ys(th) - spr.y, th, s }; } };
+}
+
+/* ===================== Abschnitte (Segmente) der Animation ===================== */
+const warte = dauer => ({ dauer });
+function segFuellen(j, dauer) {
+  let V0; return { dauer, start() { V0 = Z.V[j]; },
+    update(u) { Z.V[j] = V0 + (geo(j).cap - V0) * u; Z.hahn = u < 1 ? j : null; },
+    ende() { Z.V[j] = geo(j).cap; Z.hahn = null; } };
+}
+function segBewegen(j, ziel, dauer) {
+  let a, b, yTop, L1, L2, L3;
+  return { dauer, start() {
+      a = { ...Z.pose[j] }; b = ziel();
+      let t = 0; for (let k = 0; k < 4; k++) if (k !== j) t = Math.max(t, oben(k) + 0.8);
+      yTop = Math.max(a.y, b.y, t); L1 = yTop - a.y; L2 = Math.abs(b.x - a.x); L3 = yTop - b.y; },
+    update(u) {
+      const L = L1 + L2 + L3 || 1, d = glatt(u) * L;
+      let x, y;
+      if (d <= L1) { x = a.x; y = a.y + d; }
+      else if (d <= L1 + L2) { x = a.x + Math.sign(b.x - a.x) * (d - L1); y = yTop; }
+      else { x = b.x; y = yTop - (d - L1 - L2); }
+      Z.pose[j] = { x, y, th: a.th + (b.th - a.th) * u, s: b.s }; },
+    ende() { Z.pose[j] = { ...b }; } };
+}
+function segKippen(q, z, ref, hin, dauer) {
+  let th0, th1, Vq0, Vz0;
+  return { dauer, start() { th0 = Z.pose[q].th; th1 = hin ? ref.p.thEnde : 0; Vq0 = Z.V[q]; Vz0 = Z.V[z]; },
+    update(u, dt) {
+      const th = th0 + (th1 - th0) * glatt(u); Z.pose[q] = ref.p.pose(th);
+      if (!hin) return;
+      const cap = fassung(geo(q), th, ref.p.s);
+      let d = 0; if (Z.V[q] > cap) { d = Z.V[q] - cap; Z.V[q] = cap; Z.V[z] = Math.min(geo(z).cap, Z.V[z] + d); }
+      const rate = dt > 0 ? d / dt : 0;
+      const alt = Z.strahl && Z.strahl.q === q ? Z.strahl.rate : 0;
+      Z.strahl = { q, z, rate: alt + (rate - alt) * Math.min(1, dt * 12), sp: ref.p.xs }; },
+    ende() { if (hin) { Z.V[q] = ref.p.soll; Z.V[z] = Math.min(geo(z).cap, Vz0 + Vq0 - ref.p.soll); } Z.strahl = null; } };
+}
+function giessen(q, z) {
+  const ref = {};
+  return [ { dauer: 0, start() { ref.p = planeGiessen(q, z); } },
+    segBewegen(q, () => ref.p.pose(0), 2.0), segKippen(q, z, ref, true, 4.0), warte(0.4),
+    segKippen(q, z, ref, false, 1.3), segBewegen(q, () => heimPose(q), 2.0) ];
+}
+
+/* ===================== Würfel-Modus ===================== */
+const WZ = { auseinander: 0, stehen: 0 };
+const W_FARBEN = [[31, 119, 180], [217, 95, 2], [46, 125, 50]];
+function wuerfelTeile() {
+  const a = E.wa, h = a / 2;
+  const P = (x, y, z) => v3(x - h, y, z - h);
+  const S = P(0, a, 0);       // gemeinsame Spitze: Ecke hinten links oben
+  const basen = [
+    [P(0, 0, 0), P(a, 0, 0), P(a, 0, a), P(0, 0, a)],      // Boden
+    [P(a, 0, 0), P(a, a, 0), P(a, a, a), P(a, 0, a)],      // rechte Seite
+    [P(0, 0, a), P(a, 0, a), P(a, a, a), P(0, a, a)],      // Vorderseite
+  ];
+  const weg = [v3(-0.45, 0, -0.45), v3(1, 0, 0), v3(0, 0, 1)];
+  // Drehung, die die Grundfläche nach unten legt
+  const drehWinkel = [null, { achse: "z", w: -Math.PI / 2 }, { achse: "x", w: Math.PI / 2 }];
+  return basen.map((B, i) => {
+    const pts = [...B, S], m = mitte(pts);
+    // Zielposition: stehend nebeneinander
+    const rel = pts.map(p => drehAchse(sub(p, m), drehWinkel[i], drehWinkel[i] ? drehWinkel[i].w : 0));
+    const minY = Math.min(...rel.map(p => p.y));
+    const ziel = v3((i - 1) * a * 1.95, -minY, 0);
+    return { i, pts, m, weg: weg[i], drehWinkel: drehWinkel[i], ziel };
+  });
+}
+function drehAchse(p, d, w) {
+  if (!d) return p; const c = Math.cos(w), s = Math.sin(w);
+  return d.achse === "z" ? v3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) : v3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}
+function wuerfelWelt(T) {
+  const a = E.wa, e = WZ.auseinander, st = glatt(Math.max(0, Math.min(1, WZ.stehen)));
+  const start = add(T.m, mul(T.weg, e * a * 0.55));
+  const pos = add(add(mul(start, 1 - st), mul(T.ziel, st)), v3(0, Math.sin(Math.PI * st) * a * 0.6, 0));
+  const w = T.drehWinkel ? T.drehWinkel.w * st : 0;
+  return T.pts.map(p => add(drehAchse(sub(p, T.m), T.drehWinkel, w), pos));
+}
+function segWert(obj, feld, ziel, dauer) { let a; return { dauer, start() { a = obj[feld]; }, update(u) { obj[feld] = a + (ziel - a) * glatt(u); }, ende() { obj[feld] = ziel; } }; }
+
+/* ===================== Schritte ===================== */
+function schritteListe() {
+  const w = W();
+  if (E.modus === "wuerfel") return [
+    { vorher: "Ein <b>Würfel</b> mit der Kantenlänge <i>a</i>. Sein Volumen ist <i>V</i> = <i>a</i> · <i>a</i> · <i>a</i> = <i>a</i>³.<br>Er besteht aus drei farbigen Teilen. <b>Vermute:</b> Was für Körper sind das?", segs: () => [] },
+    { vorher: "Wir ziehen die drei Teile auseinander.", nachher: "Es sind <b>drei Pyramiden</b>. Alle drei haben ihre Spitze in <b>derselben Ecke</b> des Würfels (hinten links oben).",
+      segs: () => [segWert(WZ, "auseinander", 1, 2.5)] },
+    { vorher: "Wir stellen die drei Pyramiden nebeneinander auf ihre Grundfläche.",
+      nachher: "Jede Grundfläche ist eine <b>Würfelseite</b>: <i>G</i> = <i>a</i>². Jede Höhe ist eine <b>Würfelkante</b>: <i>h</i> = <i>a</i>. Die drei Pyramiden sind <b>gleich</b> (deckungsgleich) – es sind schiefe Pyramiden, die Spitze liegt genau über einer Ecke.",
+      segs: () => [segWert(WZ, "stehen", 1, 3.5)] },
+    { vorher: "Jetzt setzen wir die drei gleichen Pyramiden wieder zusammen.", nachher: "Drei gleiche Pyramiden ergeben zusammen genau den Würfel.",
+      segs: () => [segWert(WZ, "stehen", 0, 3), segWert(WZ, "auseinander", 0, 2)] },
+    { vorher: "Also hat eine Pyramide <b>ein Drittel</b> des Würfelvolumens.", ergebnis: true, segs: () => [] },
+  ];
+  const start = `Hier stehen ${w.Pd} und drei gleiche ${w.Ypl}. Alle haben die <b>gleiche Grundfläche <i>G</i></b> und die <b>gleiche Höhe <i>h</i></b>. Die ${w.Ypl} sind hohl und stehen mit der Spitze nach unten in einem Ständer.<br>`;
+  if (E.richtung === "A") return [
+    { vorher: start + `<b>Vermute:</b> Wie oft musst du ${w.Yein} in ${w.Pa} auskippen, bis ${w.Pd} voll ist?`, segs: () => [] },
+    { vorher: `Die drei ${w.Ypl} werden randvoll mit Wasser gefüllt. Achte auf die Füllhöhe: Unten in der Spitze steigt das Wasser schnell, oben immer langsamer – dort ist ${w.Yd} viel breiter.`,
+      nachher: `Alle drei ${w.Ypl} sind voll.`, segs: () => [1, 2, 3].flatMap(j => [segFuellen(j, 2.6), warte(0.3)]) },
+    { vorher: `${w.Y} 1 wird in ${w.Pa} gekippt.`, nachher: `${grosser(w.Pd)} ist erst zu <b>⅓</b> voll.`, segs: () => giessen(1, 0) },
+    { vorher: `${w.Y} 2 wird in ${w.Pa} gekippt.`, nachher: `Jetzt ist ${w.Pd} zu <b>⅔</b> voll.`, segs: () => giessen(2, 0) },
+    { vorher: `${w.Y} 3 wird in ${w.Pa} gekippt.`, nachher: `${grosser(w.Pd)} ist <b>randvoll</b>. Genau <b>drei</b> ${w.Yf} passen in ${w.Pa}.`, segs: () => giessen(3, 0) },
+    { vorher: `Also hat ${w.Yein} nur <b>ein Drittel</b> des Volumens ${w.Pgen}.`, ergebnis: true, segs: () => [] },
+  ];
+  return [
+    { vorher: start + `<b>Vermute:</b> Wie viele ${w.Ypl} kannst du mit dem Wasser aus ${w.Pdat} füllen?`, segs: () => [] },
+    { vorher: `${grosser(w.Pd)} wird randvoll mit Wasser gefüllt.`, nachher: `${grosser(w.Pd)} ist voll.`, segs: () => [segFuellen(0, 3.5)] },
+    { vorher: `Aus ${w.Pdat} wird Wasser in ${w.Y} 1 gegossen, bis ${w.Ypron} randvoll ist.`, nachher: `Im ${w.P} bleiben noch <b>⅔</b> übrig – nur <b>⅓</b> ist weg.`, segs: () => giessen(0, 1) },
+    { vorher: `Jetzt wird ${w.Y} 2 gefüllt.`, nachher: `Im ${w.P} ist nur noch <b>⅓</b>.`, segs: () => giessen(0, 2) },
+    { vorher: `Und ${w.Y} 3 …`, nachher: `${grosser(w.Pd)} ist <b>leer</b>. Das Wasser aus ${w.Pdat} füllt genau <b>drei</b> ${w.Ypl}.`, segs: () => giessen(0, 3) },
+    { vorher: `Also hat ${w.Yein} nur <b>ein Drittel</b> des Volumens ${w.Pgen}.`, ergebnis: true, segs: () => [] },
+  ];
+}
+const A = { liste: [], i: 0, lauf: null, auto: false, pause: false, warteBis: 0, snaps: [] };
+function zustandKopie() { return JSON.stringify({ V: Z.V, pose: Z.pose, WZ }); }
+function zustandSetzen(s) { const o = JSON.parse(s); Z.V = o.V; Z.pose = o.pose; Object.assign(WZ, o.WZ); Z.hahn = null; Z.strahl = null; }
+function neuStart() {
+  geometrieNeu();
+  Z.V = [0, 0, 0, 0]; Z.pose = [0, 1, 2, 3].map(heimPose); Z.hahn = null; Z.strahl = null;
+  WZ.auseinander = 0; WZ.stehen = 0;
+  A.liste = schritteListe(); A.i = 0; A.lauf = null; A.auto = false; A.pause = false; A.snaps = [zustandKopie()];
+  einpassen(); anzeigen();
+}
+function schrittStarten() {
+  if (A.i >= A.liste.length - 1) return;
+  A.lauf = { segs: A.liste[A.i + 1].segs(), k: 0, t: 0, gestartet: false }; A.pause = false;
+  if (!A.lauf.segs.length) schrittFertig();
+  anzeigen();
+}
+function schrittFertig() {
+  A.lauf = null; A.i++; Z.hahn = null; Z.strahl = null;
+  A.snaps[A.i] = zustandKopie();
+  if (A.auto && A.i < A.liste.length - 1) A.warteBis = performance.now() + 1500; else A.auto = false;
+  anzeigen();
+}
+function weiter() {
+  if (A.lauf) { A.pause = !A.pause; anzeigen(); return; }
+  A.auto = false; schrittStarten();
+}
+function zurueck() {
+  A.auto = false;
+  if (A.lauf) { A.lauf = null; zustandSetzen(A.snaps[A.i]); }
+  else if (A.i > 0) { A.i--; zustandSetzen(A.snaps[A.i]); }
+  anzeigen();
+}
+function tick(dt) {
+  if (A.auto && !A.lauf && A.warteBis && performance.now() >= A.warteBis) { A.warteBis = 0; schrittStarten(); }
+  if (!A.lauf || A.pause) return;
+  let rest = dt * E.tempo;
+  while (A.lauf && rest >= 0) {
+    const L = A.lauf, sg = L.segs[L.k];
+    if (!L.gestartet) { sg.start && sg.start(); L.gestartet = true; L.t = 0; }
+    const schritt = Math.min(rest, sg.dauer - L.t); L.t += schritt; rest -= schritt;
+    sg.update && sg.update(sg.dauer > 0 ? Math.min(1, L.t / sg.dauer) : 1, schritt);
+    if (L.t >= sg.dauer - 1e-9) { sg.ende && sg.ende(); L.k++; L.gestartet = false;
+      if (L.k >= L.segs.length) { schrittFertig(); break; } }
+    else break;
+  }
+}
+
+/* ===================== Kamera / Projektion ===================== */
+const szene = leinwand($("szene"), () => einpassen());
+const kam = { yaw: -0.22, pitch: 0.3, zoom: 1, ziel: null };
+let S = 20, pivot = v3(0, 5, 0);
+const D = 120;
+function einpassen() {
+  if (!GEO) return;
+  let xl, xr, yt;
+  if (E.modus === "wuerfel") { xl = -E.wa * 2.6; xr = E.wa * 2.6; yt = E.wa * 1.5; }
+  else { xl = heimX(0) - GEO.prisma.R - 1; xr = heimX(3) + GEO.prisma.R + 1; yt = 2.15 * E.h + 2; }
+  pivot = v3((xl + xr) / 2, yt * 0.45, 0);
+  S = Math.min(szene.b / ((xr - xl) * 1.08), szene.h / (yt * 1.25));
+}
+function kamDaten() { const cy = Math.cos(kam.yaw), sy = Math.sin(kam.yaw), cp = Math.cos(kam.pitch), sp = Math.sin(kam.pitch); return { cy, sy, cp, sp }; }
+function drehe(p, k) { const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z; return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1); }
+function proj(p, k) { const q = drehe(sub(p, pivot), k), f = D / (D - q.z), s = S * kam.zoom; return { x: szene.b / 2 + s * f * q.x, y: szene.h * 0.52 - s * f * q.y, z: q.z }; }
+function newell(pts) { let n = v3(0, 0, 0); for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length];
+  n = add(n, v3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))); } return norm(n); }
+function nachVorne(pts, innen, k) {
+  let n = newell(pts); const sp = mitte(pts); if (dot(n, sub(sp, innen)) < 0) n = mul(n, -1);
+  const nk = drehe(n, k), pk = drehe(sub(sp, pivot), k);
+  return dot(nk, v3(-pk.x, -pk.y, D - pk.z)) > 1e-9;
+}
+
+/* ===================== Zeichnen ===================== */
+function poly(ctx, pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }
+function linie(ctx, a, c, farbe, breite, strich) { ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round";
+  if (strich) ctx.setLineDash(strich); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore(); }
+function tisch(ctx, k, xl, xr, zt) {
+  if (kam.pitch < 0.02) return;
+  const x0 = Math.floor(xl), x1 = Math.ceil(xr), z0 = -zt, z1 = zt;
+  const P4 = [v3(x0, 0, z0), v3(x1, 0, z0), v3(x1, 0, z1), v3(x0, 0, z1)].map(p => proj(p, k));
+  ctx.save(); ctx.globalAlpha = Math.min(1, kam.pitch * 4);
+  ctx.fillStyle = "#f3eee4"; poly(ctx, P4); ctx.fill();
+  ctx.strokeStyle = "#e5ddce"; ctx.lineWidth = 1;
+  for (let x = x0; x <= x1; x += 1) { const a = proj(v3(x, 0, z0), k), c = proj(v3(x, 0, z1), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  for (let z = z0; z <= z1; z += 1) { const a = proj(v3(x0, 0, z), k), c = proj(v3(x1, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  ctx.restore();
+}
+const welt = (p, pose) => { const r = rot(p, pose.th, pose.s); return v3(r.x + pose.x, r.y + pose.y, r.z); };
+function gefaessZeichnen(ctx, k, j) {
+  const g = geo(j), pose = Z.pose[j], kf = j === 0 ? css("--c-prisma") : css("--c-pyr");
+  const innen = welt(g.zentrum, pose);
+  const glasW = g.glas.map(f => f.map(p => welt(p, pose)));
+  const sicht = glasW.map(f => nachVorne(f, innen, k));
+  const pr = f => f.map(p => proj(p, k));
+  // 1. hintere Glasflächen
+  glasW.forEach((f, i) => { if (sicht[i]) return; ctx.fillStyle = "rgba(190,210,228,.22)"; poly(ctx, pr(f)); ctx.fill(); });
+  // 2. Kanten hinten (dünn)
+  for (const e of g.kanten) { if (g.rund && e.art === "seite") continue;
+    const vorn = e.f.some(i => sicht[i]); if (vorn && e.art !== "rand") continue;
+    linie(ctx, proj(welt(e.a, pose), k), proj(welt(e.b, pose), k), kf, e.art === "rand" ? 2.2 : 1.1, null); }
+  // 3. Wasser
+  const wk = wasserKoerper(g, Z.V[j], pose.th, pose.s);
+  if (wk) {
+    const fl = wk.flaechen.map(f => ({ pts: f.pts.map(p => v3(p.x + pose.x, p.y + pose.y, p.z)), deckel: f.deckel }));
+    const wi = mitte(fl.flatMap(f => f.pts));
+    const vs = fl.map(f => nachVorne(f.pts, wi, k));
+    for (const durchlauf of [false, true]) fl.forEach((f, i) => { if (vs[i] !== durchlauf) return;
+      const q = pr(f.pts); poly(ctx, q);
+      ctx.fillStyle = f.deckel ? "rgba(120,190,250,.8)" : durchlauf ? "rgba(36,128,222,.5)" : "rgba(30,110,200,.35)"; ctx.fill();
+      if (f.deckel) { ctx.strokeStyle = "rgba(15,85,165,.9)"; ctx.lineWidth = 1.5; ctx.stroke(); } });
+  }
+  // 4. ⅓-Markierungen am Prisma
+  if (j === 0 && E.marken) for (const [t, txt] of [[1 / 3, "⅓"], [2 / 3, "⅔"]]) {
+    const ring = g.P.map(([x, z]) => proj(welt(v3(x, E.h * t, z), pose), k));
+    ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = "rgba(27,36,48,.75)"; ctx.lineWidth = 1.6; poly(ctx, ring); ctx.stroke(); ctx.restore();
+    if (pose.th < 0.01) { let re = ring[0]; for (const p of ring) if (p.x > re.x) re = p; beschriftung(ctx, txt, re.x + 16, re.y, { groesse: 17, fett: true }); }
+  }
+  // 5. vordere Glasflächen
+  glasW.forEach((f, i) => { if (!sicht[i]) return; ctx.fillStyle = "rgba(225,238,250,.2)"; poly(ctx, pr(f)); ctx.fill(); });
+  // 6. Kanten vorne
+  for (const e of g.kanten) {
+    if (g.rund && e.art === "seite") { if (sicht[e.f[0]] !== sicht[e.f[1]]) linie(ctx, proj(welt(e.a, pose), k), proj(welt(e.b, pose), k), kf, 2.4); continue; }
+    if (e.f.some(i => sicht[i])) linie(ctx, proj(welt(e.a, pose), k), proj(welt(e.b, pose), k), kf, e.art === "rand" ? 2.6 : 2.2);
+  }
+}
+function staenderZeichnen(ctx, k, j, teil) {
+  const g = GEO.pyr, x0 = heimX(j), yr = STAND + 0.5 * E.h, rr = g.R * 0.5 + 0.35;
+  const ring = []; for (let i = 0; i < 40; i++) { const t = 2 * Math.PI * i / 40; ring.push(v3(x0 + rr * Math.cos(t), yr, rr * Math.sin(t))); }
+  const mz = proj(v3(x0, yr, 0), k).z;
+  ctx.save(); ctx.strokeStyle = "#59636f"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  if (teil === "hinten") {
+    for (const t of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {
+      const a = proj(v3(x0 + rr * Math.cos(t), yr, rr * Math.sin(t)), k), b = proj(v3(x0 + (rr + 0.9) * Math.cos(t), 0, (rr + 0.9) * Math.sin(t)), k);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  }
+  for (let i = 0; i < 40; i++) { const a = proj(ring[i], k), b = proj(ring[(i + 1) % 40], k);
+    if (((a.z + b.z) / 2 > mz) === (teil === "vorne")) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } }
+  ctx.restore();
+}
+function istDaheim(j) { const p = Z.pose[j], h = heimPose(j); return Math.abs(p.x - h.x) < 1e-6 && Math.abs(p.y - h.y) < 1e-6 && p.th < 1e-6; }
+/** tiefster Punkt im Ziel-Gefäß senkrecht unter x (Wasseroberfläche oder Glas) */
+function strahlEnde(z, x) {
+  const g = geo(z), p = Z.pose[z], qx = x - p.x;
+  let boden = p.y;
+  if (z > 0) { let gauge = 0; for (let i = 0; i < g.n; i++) { const [x1, z1] = g.P[i], [x2, z2] = g.P[(i + 1) % g.n];
+      const nx = z2 - z1, nz = -(x2 - x1), d = nx * x1 + nz * z1; gauge = Math.max(gauge, (nx * qx) / d); }
+    boden = p.y + E.h * Math.min(1, gauge); }
+  const wk = wasserKoerper(g, Z.V[z], 0, 1);
+  return wk ? Math.max(boden, p.y + wk.c) : boden;
+}
+function strahl(ctx, k, x, y0, y1, breite) {
+  const a = proj(v3(x, y0, 0), k), b = proj(v3(x, y1, 0), k), w = Math.max(2, breite * S * kam.zoom);
+  ctx.save(); ctx.strokeStyle = "rgba(40,135,225,.75)"; ctx.lineWidth = w; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.strokeStyle = "rgba(190,225,255,.7)"; ctx.lineWidth = Math.max(1, w * 0.25); ctx.beginPath(); ctx.moveTo(a.x - w * 0.15, a.y); ctx.lineTo(b.x - w * 0.15, b.y); ctx.stroke();
+  ctx.restore();
+}
+function hahnZeichnen(ctx, k, j) {
+  const x = heimX(j), yH = oben(j) + 3.2, a = proj(v3(x, yH, 0), k), b = proj(v3(x, yH + 1.6, 0), k), c = proj(v3(x, yH + 1.6, -6), k);
+  ctx.save(); ctx.strokeStyle = "#7d8792"; ctx.lineCap = "round"; ctx.lineWidth = Math.max(6, 0.9 * S * kam.zoom);
+  ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(b.x, b.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+  const hg = proj(v3(x, yH + 2.4, -2.5), k), hf = proj(v3(x, yH + 1.6, -2.5), k);
+  ctx.lineWidth = Math.max(3, 0.35 * S * kam.zoom); ctx.beginPath(); ctx.moveTo(hf.x, hf.y); ctx.lineTo(hg.x, hg.y); ctx.stroke();
+  ctx.restore();
+  const g = geo(j), p = Z.pose[j];
+  const wk = wasserKoerper(g, Z.V[j], 0, 1);
+  strahl(ctx, k, x, yH - 0.1, wk ? p.y + wk.c : p.y, 0.45);
+}
+function masseZeichnen(ctx, k) {
+  if (!E.masse) return;
+  const rot_ = css("--c-hoehe");
+  for (const j of [0, 1]) {
+    if (!istDaheim(j)) continue;
+    const g = geo(j), y0 = j === 0 ? 0 : STAND, x = heimX(j) + (j === 0 ? -1 : 1) * (g.R + 0.9);
+    const a = proj(v3(x, y0, 0), k), b = proj(v3(x, y0 + E.h, 0), k);
+    linie(ctx, a, b, rot_, 2.5); linie(ctx, { x: a.x - 6, y: a.y }, { x: a.x + 6, y: a.y }, rot_, 2.5); linie(ctx, { x: b.x - 6, y: b.y }, { x: b.x + 6, y: b.y }, rot_, 2.5);
+    beschriftung(ctx, "h", a.x + (j === 0 ? -4 : 6), (a.y + b.y) / 2, { farbe: rot_, groesse: 17, fett: true, ausrichtung: j === 0 ? "right" : "left" });
+    const gy = j === 0 ? 0 : STAND + E.h, gp = proj(v3(heimX(j), gy, 0), k);
+    beschriftung(ctx, "G", gp.x, gp.y, { farbe: css("--c-grund"), groesse: 17, fett: true });
+  }
+}
+function zeichneWasser(ctx, k) {
+  const xl = heimX(0) - GEO.prisma.R - 2, xr = heimX(3) + GEO.prisma.R + 2;
+  tisch(ctx, k, xl, xr, Math.ceil(GEO.prisma.R + 3));
+  // Plätze von hinten nach vorne; bewegte Gefäße zuletzt (sie sind angehoben)
+  const plaetze = [0, 1, 2, 3].map(j => ({ j, z: proj(v3(heimX(j), E.h / 2, 0), k).z })).sort((a, b) => a.z - b.z);
+  for (const { j } of plaetze) {
+    if (j > 0) staenderZeichnen(ctx, k, j, "hinten");
+    if (istDaheim(j)) gefaessZeichnen(ctx, k, j);
+    if (j > 0) staenderZeichnen(ctx, k, j, "vorne");
+    const w = W(), name = j === 0 ? w.P : `${w.Ysym} ${j}`;
+    const u = proj(v3(heimX(j), 0, GEO.prisma.R + 1.6), k);
+    beschriftung(ctx, name, u.x, u.y, { groesse: 15, fett: true, farbe: j === 0 ? css("--c-prisma") : css("--c-pyr") });
+  }
+  for (const j of [0, 1, 2, 3]) if (!istDaheim(j)) gefaessZeichnen(ctx, k, j);
+  if (Z.hahn !== null) hahnZeichnen(ctx, k, Z.hahn);
+  if (Z.strahl && Z.strahl.rate > GEO.pyr.cap * 0.004) {
+    const sq = Z.strahl, g = geo(sq.q), sp = welt(ausguss(g, Z.pose[sq.q].s), Z.pose[sq.q]);
+    const breite = Math.min(0.7, 0.12 + 0.6 * Math.sqrt(sq.rate / (GEO.pyr.cap * 0.5)));
+    strahl(ctx, k, sp.x, sp.y, strahlEnde(sq.z, sp.x), breite);
+  }
+  masseZeichnen(ctx, k);
+}
+function zeichneWuerfel(ctx, k) {
+  const a = E.wa;
+  tisch(ctx, k, -a * 2.8, a * 2.8, Math.ceil(a * 1.6));
+  const teile = wuerfelTeile().map(T => ({ T, pts: wuerfelWelt(T) }));
+  teile.forEach(t => t.z = proj(mitte(t.pts), k).z);
+  teile.sort((p, q) => p.z - q.z);
+  const st = WZ.stehen;
+  for (const { T, pts } of teile) {
+    const [B0, B1, B2, B3, Sp] = pts, innen = mitte(pts);
+    const fl = [{ p: [B0, B1, B2, B3], grund: true }, { p: [B0, B1, Sp] }, { p: [B1, B2, Sp] }, { p: [B2, B3, Sp] }, { p: [B3, B0, Sp] }];
+    const [r, g, b] = W_FARBEN[T.i];
+    fl.forEach(f => f.vorn = nachVorne(f.p, innen, k));
+    for (const f of fl.filter(f => f.vorn)) {
+      let n = newell(f.p); if (dot(n, sub(mitte(f.p), innen)) < 0) n = mul(n, -1);
+      const l = 0.62 + 0.38 * Math.max(0, dot(n, norm(v3(-0.4, 0.9, 0.6))));
+      const hell = f.grund && st > 0.98 && E.masse ? 0.95 : 0.82;
+      ctx.fillStyle = `rgba(${Math.round(r * l + 70 * (1 - l))},${Math.round(g * l + 70 * (1 - l))},${Math.round(b * l + 70 * (1 - l))},${hell})`;
+      poly(ctx, f.p.map(p => proj(p, k))); ctx.fill();
+    }
+    const kanten = [[B0, B1], [B1, B2], [B2, B3], [B3, B0], [B0, Sp], [B1, Sp], [B2, Sp], [B3, Sp]];
+    for (const [p, q] of kanten) linie(ctx, proj(p, k), proj(q, k), "rgba(27,36,48,.85)", 1.8);
+    if (st > 0.98 && E.masse) {   // Höhe: Spitze senkrecht nach unten
+      const fu = proj(v3(Sp.x, 0, Sp.z), k), sp = proj(Sp, k);
+      linie(ctx, sp, fu, css("--c-hoehe"), 3.5, [7, 5]);
+      beschriftung(ctx, "h = a", (sp.x + fu.x) / 2 - 8, (sp.y + fu.y) / 2, { farbe: css("--c-hoehe"), groesse: 15, fett: true, ausrichtung: "right" });
+      const gm = proj(mitte([B0, B1, B2, B3]), k);
+      beschriftung(ctx, "G = a²", gm.x, gm.y + 4, { farbe: css("--c-grund"), groesse: 14, fett: true });
+    }
+  }
+  if (st < 0.02 && WZ.auseinander < 0.02) {
+    const h = a / 2, ecke = proj(v3(-h, a, -h), k);
+    ctx.fillStyle = "#1b2430"; ctx.beginPath(); ctx.arc(ecke.x, ecke.y, 5, 0, 7); ctx.fill();
+    if (E.masse) { const p0 = proj(v3(-h, 0, h + 0.6), k), p1 = proj(v3(h, 0, h + 0.6), k);
+      linie(ctx, p0, p1, "#1b2430", 2); beschriftung(ctx, "a = " + zahl(a) + " cm", (p0.x + p1.x) / 2, (p0.y + p1.y) / 2 + 14, { groesse: 15, fett: true }); }
+  }
+}
+function zeichne() {
+  const { ctx, b, h } = szene, k = kamDaten();
+  ctx.clearRect(0, 0, b, h);
+  if (E.modus === "wuerfel") zeichneWuerfel(ctx, k); else zeichneWasser(ctx, k);
+  if (A.lauf && A.pause) beschriftung(ctx, "⏸ Pause – weiter mit Leertaste", b / 2, 22, { groesse: 15, fett: true });
+}
+
+/* ===================== Diagramm ===================== */
+const dia = leinwand($("diagramm"), () => {});
+function zeichneDiagramm() {
+  if (E.modus === "wuerfel") return;
+  const { ctx, b, h } = dia; ctx.clearRect(0, 0, b, h);
+  const g = GEO.prisma, Vmax = g.cap, H = E.h;
+  const L = fs(58), R = 18, O = 14, U = fs(44), wB = b - L - R, wH = h - O - U;
+  const X = y => L + y / H * wB, Y = V => O + wH - V / (Vmax * 1.05) * wH;
+  ctx.save(); ctx.font = `${fs(12)}px ${css("--schrift")}`; ctx.fillStyle = "#5a6675"; ctx.strokeStyle = "#e3e8ee"; ctx.lineWidth = 1;
+  const sx = H <= 10 ? 1 : 2;
+  for (let y = 0; y <= H + 1e-9; y += sx) { ctx.beginPath(); ctx.moveTo(X(y), O); ctx.lineTo(X(y), O + wH); ctx.stroke(); ctx.textAlign = "center"; ctx.fillText(zahl(y), X(y), O + wH + fs(14)); }
+  const sv = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => Vmax / s <= 7) || 1000;
+  for (let V = 0; V <= Vmax * 1.05; V += sv) { ctx.beginPath(); ctx.moveTo(L, Y(V)); ctx.lineTo(L + wB, Y(V)); ctx.stroke(); ctx.textAlign = "right"; ctx.fillText(zahl(V, 0), L - 5, Y(V) + 4); }
+  ctx.fillStyle = "#1b2430"; ctx.textAlign = "center"; ctx.fillText("Füllhöhe in cm", L + wB / 2, h - 6);
+  ctx.save(); ctx.translate(fs(13), O + wH / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("Wasser in cm³", 0, 0); ctx.restore();
+  ctx.strokeStyle = "#1b2430"; ctx.beginPath(); ctx.moveTo(L, O); ctx.lineTo(L, O + wH); ctx.lineTo(L + wB, O + wH); ctx.stroke();
+  // Hilfslinie: eine Pyramide voll = ⅓
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = "#8a97a6"; ctx.beginPath(); ctx.moveTo(L, Y(Vmax / 3)); ctx.lineTo(L + wB, Y(Vmax / 3)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L, Y(2 * Vmax / 3)); ctx.lineTo(L + wB, Y(2 * Vmax / 3)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#5a6675"; ctx.textAlign = "left"; ctx.fillText("⅓", L + 4, Y(Vmax / 3) - 4); ctx.fillText("⅔", L + 4, Y(2 * Vmax / 3) - 4);
+  // Kurven
+  ctx.lineWidth = 3; ctx.strokeStyle = css("--c-prisma"); ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(H), Y(Vmax)); ctx.stroke();
+  ctx.strokeStyle = css("--c-pyr"); ctx.beginPath();
+  for (let i = 0; i <= 80; i++) { const y = H * i / 80, V = Vmax / 3 * (y / H) ** 3; i ? ctx.lineTo(X(y), Y(V)) : ctx.moveTo(X(y), Y(V)); } ctx.stroke();
+  const w = W();
+  ctx.font = `700 ${fs(13)}px ${css("--schrift")}`;
+  ctx.fillStyle = css("--c-prisma"); ctx.textAlign = "left"; ctx.fillText(w.P, X(H * 0.42) + 6, Y(Vmax * 0.42) - 8);
+  ctx.textAlign = "right";
+  ctx.fillStyle = css("--c-pyr"); ctx.fillText(w.Ysym + " (Spitze unten)", X(H) - 6, Y(Vmax / 3) + fs(16));
+  // aktuelle Werte als Punkte
+  const punkt = (y, V, farbe, txt) => { ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(X(y), Y(V), 6, 0, 7); ctx.fill();
+    if (txt) { ctx.fillStyle = "#fff"; ctx.font = `700 ${fs(10)}px ${css("--schrift")}`; ctx.textAlign = "center"; ctx.fillText(txt, X(y), Y(V) + 3.5); } };
+  if (Z.pose[0].th < 1e-6 && Z.V[0] > 0) punkt(Z.V[0] / g.G, Z.V[0], css("--c-prisma"));
+  for (let j = 1; j <= 3; j++) if (Z.pose[j].th < 1e-6 && Z.V[j] > 0) punkt(H * Math.cbrt(Z.V[j] / GEO.pyr.cap), Z.V[j], css("--c-pyr"), String(j));
+  ctx.restore();
+}
+
+/* ===================== Anzeige (Texte, Messwerte) ===================== */
+function bruch(f) {
+  for (const [w, t] of [[0, "leer"], [1 / 3, "⅓"], [2 / 3, "⅔"], [1, "voll"]]) if (Math.abs(f - w) < 0.004) return t;
+  return Math.round(f * 100) + " %";
+}
+function gFormel() {
+  const a = E.a, G = GEO.prisma.G;
+  if (E.form === "Q") return `<i>G</i> = <i>a</i>² = (${zahl(a)} cm)² = ${zahl(G, 1)} cm²`;
+  if (E.form === "K") return `<i>G</i> = π · <i>r</i>² = π · (${zahl(a)} cm)² ≈ ${zahl(G, 1)} cm²`;
+  return `<i>G</i> ≈ ${zahl(G, 1)} cm² (${E.form === "D" ? "gleichseitiges Dreieck" : "regelmäßiges Sechseck"}, <i>a</i> = ${zahl(a)} cm)`;
+}
+let letzteMw = "";
+function messwerteZeigen() {
+  let m;
+  if (E.modus === "wuerfel") {
+    const a = E.wa, V = a ** 3;
+    m = `<div class="mw"><span>Würfel</span><span><i>V</i> = <i>a</i>³ = (${zahl(a)} cm)³</span><span class="anteil">${zahl(V, 1)} cm³</span></div>`
+      + [1, 2, 3].map(i => `<div class="mw"><span style="color:rgb(${W_FARBEN[i - 1].join(",")})"><b>Pyramide ${i}</b></span><span><i>G</i> = <i>a</i>², <i>h</i> = <i>a</i></span><span class="anteil">${zahl(V / 3, 1)} cm³</span></div>`).join("");
+  } else {
+    const w = W(), gp = GEO.prisma, gy = GEO.pyr;
+    const zeile = (name, farbe, V, cap, drittel) => `<div class="mw"><span style="color:${farbe}"><b>${name}</b></span>
+      <span class="balken${drittel ? " drittel" : ""}"><i style="width:${(100 * V / cap).toFixed(1)}%"></i></span>
+      <span class="anteil">${bruch(V / cap)}</span></div>`;
+    m = zeile(w.P, css("--c-prisma"), Z.V[0], gp.cap, true) + [1, 2, 3].map(j => zeile(`${w.Ysym} ${j}`, css("--c-pyr"), Z.V[j], gy.cap)).join("")
+      + `<div class="klein">${w.P}: ${zahl(Z.V[0], 0)} von ${zahl(gp.cap, 0)} cm³ · je ${w.Ysym}: ${zahl(gy.cap, 0)} cm³ (1 cm³ = 1 ml)</div>`;
+  }
+  if (m !== letzteMw) { $("messwerte").innerHTML = m; letzteMw = m; }
+}
+function ergebnisText() {
+  if (E.modus === "wuerfel") return `<b>Ergebnis</b><div class="formel">3 · <i>V</i><sub>Pyramide</sub> = <i>V</i><sub>Würfel</sub> = <i>a</i>³ = <i>G</i> · <i>h</i></div>
+    <div class="formel">⇒ <i>V</i><sub>Pyramide</sub> = ⅓ · <i>G</i> · <i>h</i></div>
+    <div class="klein">Mit Zahlen: ⅓ · (${zahl(E.wa)} cm)² · ${zahl(E.wa)} cm = ${zahl(E.wa ** 3 / 3, 1)} cm³. Das gilt für <b>jede</b> Pyramide und auch für den Kegel.</div>`;
+  const w = W(), gp = GEO.prisma, sub_ = E.form === "K" ? "Kegel" : "Pyramide", subP = E.form === "K" ? "Zylinder" : "Prisma";
+  return `<b>Ergebnis</b><div class="formel">3 · <i>V</i><sub>${sub_}</sub> = <i>V</i><sub>${subP}</sub> = <i>G</i> · <i>h</i></div>
+    <div class="formel">⇒ <i>V</i><sub>${sub_}</sub> = ⅓ · <i>G</i> · <i>h</i>${E.form === "K" ? " = ⅓ · π · <i>r</i>² · <i>h</i>" : ""}</div>
+    <div class="klein">Mit Zahlen: ${gFormel()}, <i>h</i> = ${zahl(E.h)} cm<br>
+    <i>V</i><sub>${subP}</sub> = ${zahl(gp.G, 1)} cm² · ${zahl(E.h)} cm ≈ ${zahl(gp.cap, 0)} cm³ · <i>V</i><sub>${sub_}</sub> = ⅓ · ${zahl(gp.cap, 0)} cm³ ≈ ${zahl(gp.cap / 3, 0)} cm³</div>`;
+}
+function anzeigen() {
+  const s = A.liste[A.i], n = A.liste.length;
+  const laeuft = !!A.lauf, naechster = A.liste[A.i + 1];
+  $("schrittNr").textContent = `Schritt ${A.i + (laeuft ? 2 : 1)} von ${n}` + (laeuft ? (A.pause ? " – Pause" : " – läuft …") : "");
+  $("schrittText").innerHTML = laeuft ? naechster.vorher : (s.vorher + (s.nachher ? `<span class="nachher">${s.nachher}</span>` : ""));
+  $("btnWeiter").textContent = laeuft ? (A.pause ? "▶ weiter" : "⏸ Pause") : "weiter ▶";
+  $("btnWeiter").disabled = !laeuft && A.i >= n - 1;
+  $("btnZurueck").disabled = !laeuft && A.i === 0;
+  $("btnAlles").disabled = A.i >= n - 1 || A.auto;
+  const fertig = !laeuft && !!s.ergebnis;
+  $("ergebnis").classList.toggle("versteckt", !fertig);
+  if (fertig) $("ergebnis").innerHTML = ergebnisText();
+  // Bedienelemente je Modus
+  const wu = E.modus === "wuerfel";
+  $("modusWasser").classList.toggle("aktiv", !wu); $("modusWuerfel").classList.toggle("aktiv", wu);
+  $("richtungBox").classList.toggle("versteckt", wu); $("formBox").classList.toggle("versteckt", wu);
+  $("diagrammKarte").classList.toggle("versteckt", wu); $("btnMarken").classList.toggle("versteckt", wu);
+  $("mwTitel").textContent = wu ? "Volumen" : "Wie viel Wasser ist wo?";
+  const w = W();
+  $("rA").innerHTML = `${w.Ypl} → ${w.P}<br><span class="klein">3 ${w.Ypl} in ${w.Pa} kippen</span>`;
+  $("rB").innerHTML = `${w.P} → ${w.Ypl}<br><span class="klein">${w.Pa} in 3 ${w.Ypl} gießen</span>`;
+  $("rA").classList.toggle("aktiv", E.richtung === "A"); $("rB").classList.toggle("aktiv", E.richtung === "B");
+  $("diagrammText").innerHTML = `${grosser(w.Yd)} steht mit der Spitze nach unten. Darum ist ${w.Ypron} bei <b>halber</b> Füllhöhe erst zu <b>⅛</b> voll (½ · ½ · ½ = ⅛).
+    Erst ganz oben, randvoll, ist ${w.Ypron} so voll wie ⅓ ${w.Pgen}.`;
+  document.querySelectorAll("#formwahl button").forEach(b => b.classList.toggle("aktiv", b.dataset.form === E.form));
+  for (const r of Object.values(RG)) r.zeigen();
+  RG.a.box.classList.toggle("versteckt", wu); RG.h.box.classList.toggle("versteckt", wu); RG.wa.box.classList.toggle("versteckt", !wu);
+  $("btnMarken").textContent = `⅓-Markierungen: ${E.marken ? "an" : "aus"}`; $("btnMarken").classList.toggle("aktiv", E.marken);
+  $("btnMasse").textContent = `G und h zeigen: ${E.masse ? "an" : "aus"}`; $("btnMasse").classList.toggle("aktiv", E.masse);
+  messwerteZeigen();
+}
+
+/* ===================== Bedienelemente ===================== */
+const RG = {};
+function regler(container, { id, name, min, max, schritt, get, set, einheit = "cm", stellen = 1, neu = true }) {
+  const box = document.createElement("div");
+  box.innerHTML = `<label for="r_${id}"><span class="nm">${name}</span> <span class="wert"></span></label><input type="range" id="r_${id}" min="${min}" max="${max}" step="${schritt}">`;
+  container.appendChild(box);
+  const inp = box.querySelector("input"), anz = box.querySelector(".wert");
+  const r = { box, zeigen() { inp.value = get(); anz.textContent = fmt(get(), stellen, einheit); if (id === "a") box.querySelector(".nm").textContent = E.form === "K" ? "Radius r" : "Grundkante a"; } };
+  inp.addEventListener("input", () => { set(parseFloat(inp.value)); anz.textContent = fmt(get(), stellen, einheit); if (neu) neuStart(); });
+  r.zeigen(); return r;
+}
+RG.a = regler($("reglerBox"), { id: "a", name: "Grundkante a", min: 2, max: 9, schritt: 0.1, get: () => E.a, set: v => E.a = v });
+RG.h = regler($("reglerBox"), { id: "h", name: "Höhe h", min: 4, max: 14, schritt: 0.5, get: () => E.h, set: v => E.h = v });
+RG.wa = regler($("reglerBox"), { id: "wa", name: "Kantenlänge a des Würfels", min: 3, max: 10, schritt: 0.5, get: () => E.wa, set: v => E.wa = v });
+RG.t = regler($("reglerBox"), { id: "t", name: "Tempo", min: 0.25, max: 3, schritt: 0.25, get: () => E.tempo, set: v => E.tempo = v, einheit: "×", stellen: 2, neu: false });
+
+const SYMBOL = { Q: '<rect x="4" y="4" width="16" height="16"/>', D: '<polygon points="12,3 22,20 2,20"/>',
+  S: '<polygon points="7,3 17,3 22,12 17,21 7,21 2,12"/>', K: '<circle cx="12" cy="12" r="9.5"/>' };
+const FORM_TITEL = { Q: "Quadrat (Quader, Pyramide)", D: "Dreieck (Prisma, Pyramide)", S: "Sechseck (Prisma, Pyramide)", K: "Kreis (Zylinder, Kegel)" };
+for (const f of ["Q", "D", "S", "K"]) {
+  const k = document.createElement("button"); k.dataset.form = f;
+  k.innerHTML = `<svg viewBox="0 0 24 24" fill="rgba(31,119,180,.35)" stroke="#1b2430" stroke-width="1.6" aria-hidden="true">${SYMBOL[f]}</svg>${FORM_TITEL[f]}`;
+  k.onclick = () => { E.form = f; E.a = FORMEN[f].def; neuStart(); };
+  $("formwahl").appendChild(k);
+}
+$("rA").onclick = () => { E.richtung = "A"; neuStart(); };
+$("rB").onclick = () => { E.richtung = "B"; neuStart(); };
+$("modusWasser").onclick = () => { E.modus = "wasser"; kam.ziel = { yaw: -0.22, pitch: 0.3 }; neuStart(); };
+$("modusWuerfel").onclick = () => { E.modus = "wuerfel"; kam.ziel = { yaw: -0.6, pitch: 0.42 }; neuStart(); };
+$("btnWeiter").onclick = weiter;
+$("btnZurueck").onclick = zurueck;
+$("btnNeu").onclick = neuStart;
+$("btnAlles").onclick = () => { A.auto = true; if (!A.lauf) schrittStarten(); anzeigen(); };
+$("btnMarken").onclick = () => { E.marken = !E.marken; anzeigen(); };
+$("btnMasse").onclick = () => { E.masse = !E.masse; anzeigen(); };
+$("btnPNG").onclick = () => speichern(E.modus === "wuerfel" ? "wuerfel_drei_pyramiden.png" : "umfuellversuch.png", $("szene").toDataURL("image/png"));
+$("btnVoll").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnGross").onclick = () => { document.body.classList.toggle("gross"); $("btnGross").classList.toggle("aktiv"); anzeigen(); };
+
+/* Drehen und Zoomen */
+const zeiger = new Map(); let pinch = null;
+const cv = $("szene");
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: kam.zoom }; } });
+cv.addEventListener("pointermove", e => {
+  if (!zeiger.has(e.pointerId)) return;
+  const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2 && pinch) { const [a, b] = [...zeiger.values()]; kam.zoom = Math.max(0.4, Math.min(3, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); return; }
+  cv.classList.add("zieht"); kam.ziel = null;
+  kam.yaw -= (e.clientX - alt.x) * 0.008; kam.pitch = Math.max(-0.2, Math.min(1.3, kam.pitch + (e.clientY - alt.y) * 0.008));
+});
+const loslassen = e => { zeiger.delete(e.pointerId); cv.classList.remove("zieht"); if (zeiger.size < 2) pinch = null; };
+cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
+cv.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = Math.max(0.4, Math.min(3, kam.zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.key !== " ") return;
+  const k = e.key.toLowerCase();
+  if (k === " " || k === "arrowright") { e.preventDefault(); weiter(); }
+  else if (k === "arrowleft") { e.preventDefault(); zurueck(); }
+  else if (k === "n") neuStart();
+  else if (k === "r") { kam.zoom = 1; kam.ziel = E.modus === "wuerfel" ? { yaw: -0.6, pitch: 0.42 } : { yaw: -0.22, pitch: 0.3 }; }
+  else if (k === "g") $("btnGross").click(); else if (k === "f") $("btnVoll").click();
+});
+
+/* ===================== Erklärung ===================== */
+$("infoText").innerHTML = `
+  <p><b>Umfüllversuch:</b> Ein Prisma (z. B. Quader) und drei hohle Pyramiden haben dieselbe Grundfläche <i>G</i> und dieselbe Höhe <i>h</i>.
+  Kippt man drei volle Pyramiden in das Prisma, ist es genau voll. Umgekehrt füllt das Wasser aus dem Prisma genau drei Pyramiden.
+  Also gilt <b><i>V</i><sub>Pyramide</sub> = ⅓ · <i>V</i><sub>Prisma</sub> = ⅓ · <i>G</i> · <i>h</i></b>. Mit Zylinder und Kegel klappt es genauso.</p>
+  <p>Die Animation rechnet echt: Der Wasserstand wird für jede Lage des Gefäßes so bestimmt, dass das Wasser genau das richtige Volumen hat.
+  Beim Kippen läuft nur so viel Wasser über den Rand, wie nicht mehr hineinpasst. In der Pyramide (Spitze unten) steigt das Wasser deshalb
+  erst schnell und dann immer langsamer – bei halber Höhe ist sie erst zu ⅛ gefüllt (siehe Diagramm).</p>
+  <p><b>Würfel zerlegen:</b> Ein Würfel lässt sich in drei gleiche (schiefe) Pyramiden zerlegen, die alle ihre Spitze in derselben Ecke haben.
+  Jede hat als Grundfläche eine Würfelseite (<i>G</i> = <i>a</i>²) und als Höhe eine Würfelkante (<i>h</i> = <i>a</i>). Drei davon ergeben den Würfel:
+  3 · <i>V</i> = <i>a</i>³ = <i>G</i> · <i>h</i>.</p>
+  <p class="klein">Den Umfüllversuch gibt es auch als echtes Experiment mit „Umschüttkörpern“ aus Kunststoff – gut zum Vergleichen mit der Animation.</p>`;
+
+/* ===================== Start ===================== */
+let tAlt = performance.now();
+function bild(t) {
+  const dt = Math.min(0.05, (t - tAlt) / 1000); tAlt = t;
+  tick(dt);
+  if (kam.ziel) { let d = kam.ziel.yaw - kam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    kam.yaw += d * 0.12; kam.pitch += (kam.ziel.pitch - kam.pitch) * 0.12;
+    if (Math.abs(d) < 0.002 && Math.abs(kam.ziel.pitch - kam.pitch) < 0.002) { kam.yaw = kam.ziel.yaw; kam.pitch = kam.ziel.pitch; kam.ziel = null; } }
+  zeichne(); zeichneDiagramm();
+  if (A.lauf) messwerteZeigen();
+  requestAnimationFrame(bild);
+}
+neuStart(); requestAnimationFrame(bild);
+</script>
+</body>
+</html>

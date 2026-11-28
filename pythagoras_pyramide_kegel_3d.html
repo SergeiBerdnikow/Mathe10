@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pythagoras in Pyramide und Kegel – 3D</title>
+<!--
+  Wo steckt der Satz des Pythagoras? Pyramide und Kegel in 3D (Aufgaben aus dem Lernheft
+  "Volumen von Pyramide und Kegel", Buch S. 49 Nr. 4–7). Rechtwinkliges Dreieck im Körper
+  hervorgehoben, Rechnung Schritt für Schritt, Lösung verdeckbar, freies Ausprobieren.
+  Eine Datei, offline, keine externen Einbindungen. Eigene kleine 3D-Darstellung mit Canvas 2D.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-h: #c62828;      /* Höhe: rot */
+    --c-s: #2e7d32;      /* Seitenkante / Mantellinie: grün */
+    --c-r: #7b3294;      /* Radius, a, a/2: violett */
+    --c-b: #a0522d;      /* b, b/2: braun */
+    --c-e: #1f77b4;      /* e (Mitte bis Ecke): blau */
+    --c-hb: #00838f;     /* Seitenhöhe: türkis */
+    --c-dreieck: #ffc107;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift);
+         font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .8em; padding: .5em 1em;
+           background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  main { display: grid; gap: .8em; padding: .8em;
+         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene rechts" "auswahl rechts" "info info"; align-items: start; }
+  #rechts { grid-area: rechts; display: flex; flex-direction: column; gap: .8em; min-width: 0; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr);
+           grid-template-areas: "szene" "rechts" "auswahl" "info"; }
+  }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: 0 0 .4em; color: var(--text2); font-weight: 600; }
+  #szeneKarte { grid-area: szene; } #auswahlKarte { grid-area: auswahl; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 60vh; min-height: 320px; cursor: grab; border-radius: 8px;
+           background: linear-gradient(#fbfcfe, #eef2f7); }
+  #szene.zieht { cursor: grabbing; }
+  #flach { height: 250px; border-radius: 8px; background: #fbfcfe; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em;
+           border-radius: 8px; border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  button.haupt.aktiv { background: var(--akzent); color: #fff; outline-color: #f0b445; }
+  header button.aktiv { background: rgba(255,255,255,.35); color: #fff; outline-color: #fff; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  .klein { color: var(--text2); font-size: .85em; }
+  #aufgabeKopf { font-size: 1.05em; }
+  #aufgabeKopf .quelle { color: var(--text2); font-size: .85em; display: block; }
+  #aufgabeKopf b { font-size: 1.1em; }
+  #nav { display: flex; align-items: center; gap: .5em; margin: .6em 0 .3em; flex-wrap: wrap; }
+  #schrittNr { flex: 1 1 10em; font-weight: 700; }
+  #punkte { display: flex; gap: .3em; flex-wrap: wrap; margin-bottom: .4em; }
+  #punkte span { width: .8em; height: .8em; border-radius: 50%; background: var(--rand); cursor: pointer; }
+  #punkte span.fertig { background: #9bb8d6; } #punkte span.jetzt { background: var(--akzent); transform: scale(1.3); }
+  #schrittText { padding: .55em .8em; border-left: 6px solid var(--akzent); background: #eef4fb;
+                 border-radius: 6px; font-size: 1.05em; min-height: 4em; }
+  .falle { margin-top: .45em; padding: .35em .55em; background: #fdecea; border-radius: 5px; border-left: 4px solid #c62828; }
+  #rechnung { margin-top: .6em; padding: .5em .8em; border-radius: 8px; background: #fff7e6; border: 2px solid #f0b445;
+              font-variant-numeric: tabular-nums; min-height: 3em; }
+  #rechnung .z { padding: .15em .3em; margin: .1em 0; border-radius: 4px; font-size: 1.08em; }
+  #rechnung .z.neu { background: #ffe6a8; }
+  #rechnung .leer { color: var(--text2); font-style: italic; }
+  .erg { white-space: nowrap; }
+  #rechnung.verdeckt .erg:not(.auf) { color: transparent; background: #fff; border: 2px dashed #b0a080;
+              border-radius: 4px; cursor: pointer; display: inline-block; min-width: 3.5em; }
+  #rechnung.verdeckt .erg:not(.auf) * { color: transparent !important; }
+  i.ch { color: var(--c-h); font-weight: 700; } i.cs { color: var(--c-s); font-weight: 700; }
+  i.cr { color: var(--c-r); font-weight: 700; } i.cb { color: var(--c-b); font-weight: 700; }
+  i.ce { color: var(--c-e); font-weight: 700; } i.chb { color: var(--c-hb); font-weight: 700; }
+  sub.chb { color: var(--c-hb); font-weight: 700; }
+  #formel { margin-top: .5em; font-size: 1.1em; text-align: center; }
+  #formel .gross { font-size: 1.25em; font-weight: 700; display: block; }
+  .gruppe { margin-bottom: .7em; }
+  .gruppe > b { display: block; margin-bottom: .3em; }
+  .gruppe .quelle { font-weight: 400; color: var(--text2); font-size: .85em; }
+  #freiBox { border: 1px solid var(--rand); border-radius: 8px; padding: .6em .7em; margin-top: .4em; }
+  #freiBox label { display: block; font-weight: 600; margin-top: .3em; }
+  #freiBox .wert { float: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 2.2em; accent-color: var(--akzent); }
+  .versteckt { display: none !important; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em;
+        font-size: .85em; background: var(--flaeche); }
+  details summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wo steckt der Satz des Pythagoras? – Pyramide und Kegel</h1>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+
+<main>
+  <section class="karte" id="szeneKarte">
+    <div class="zeile" style="justify-content:space-between; margin-bottom:.4em">
+      <b id="koerperTitel"></b>
+      <div class="zeile">
+        <button id="btnDrehen" title="Körper langsam drehen lassen (Leertaste)">⟳ Drehen: aus</button>
+        <button id="btnFolgen" title="Bei jedem Schritt die passende Ansicht wählen">Kamera folgt: an</button>
+      </div>
+    </div>
+    <canvas id="szene" aria-label="Körper in 3D mit rechtwinkligem Dreieck"></canvas>
+    <div class="zeile" style="margin-top:.45em" id="ansichten"></div>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger ·
+      Das <b style="color:#b38600">gelbe Dreieck</b> ist das rechtwinklige Dreieck, in dem der Satz des Pythagoras gilt.</p>
+  </section>
+
+  <div id="rechts">
+  <section class="karte" id="rechnungKarte">
+    <div id="aufgabeKopf"></div>
+    <div id="nav">
+      <span id="schrittNr"></span>
+      <button id="btnZurueck" title="Schritt zurück (←)">◀ zurück</button>
+      <button id="btnWeiter" class="haupt" title="Nächster Schritt (→)">weiter ▶</button>
+    </div>
+    <div id="punkte"></div>
+    <div id="schrittText"></div>
+    <div id="rechnung"></div>
+    <div class="zeile" style="margin-top:.5em">
+      <button id="btnLoesung" title="Ergebnisse verdecken oder zeigen (L)">Ergebnisse: sichtbar</button>
+      <button id="btnAnfang">⏮ Anfang</button>
+      <button id="btnEnde">Ganze Lösung ⏭</button>
+    </div>
+    <p class="klein" id="hinweisVerdeckt"></p>
+  </section>
+
+  <section class="karte" id="dreieckKarte">
+    <div class="zeile" style="justify-content:space-between">
+      <h2 style="margin:0">Das Dreieck – herausgenommen</h2>
+      <button id="btnQuadrate" title="Quadrate über den Seiten zeigen">Quadrate: aus</button>
+    </div>
+    <canvas id="flach" aria-label="Das rechtwinklige Dreieck flach gezeichnet"></canvas>
+    <div id="formel"></div>
+  </section>
+  </div>
+
+  <section class="karte" id="auswahlKarte">
+    <h2>Aufgaben aus dem Lernheft (Buch S. 49)</h2>
+    <div id="auswahl"></div>
+    <div class="gruppe">
+      <b>Selbst ausprobieren</b>
+      <button id="btnFrei" class="haupt">Eigene Maße einstellen</button>
+    </div>
+    <div id="freiBox" class="versteckt">
+      <div class="zeile" id="freiKoerper"></div>
+      <div class="zeile" style="margin-top:.4em"><span class="klein">Gesucht:</span><span class="zeile" id="freiGesucht"></span></div>
+      <div id="freiRegler"></div>
+      <div class="zeile" style="margin-top:.5em"><button id="btnZufall">🎲 Neue Zahlen</button>
+        <span class="klein">Alle Längen in cm.</span></div>
+    </div>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <div id="infoText"></div>
+    </details>
+    <div class="zeile" style="margin-top:.4em"><button id="btnPNG">Bild speichern (PNG)</button></div>
+    <p class="klein">Tastatur: <kbd>→</kbd> weiter · <kbd>←</kbd> zurück · <kbd>L</kbd> Ergebnisse verdecken/zeigen ·
+      <kbd>Leertaste</kbd> Drehen an/aus · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const gross = () => document.body.classList.contains("gross");
+const fs = px => Math.round(px * (gross() ? 1.3 : 1));
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false);
+  new ResizeObserver(() => anpassen()).observe(canvas);
+  return obj;
+}
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center", fett = true, hintergrund = true } = {}) {
+  ctx.save(); groesse = fs(groesse);
+  const f1 = `${fett ? "700 " : ""}${groesse}px ${css("--schrift")}`, f2 = `${fett ? "700 " : ""}${Math.round(groesse * 0.7)}px ${css("--schrift")}`;
+  const teile = text.split(/(_\S)/).filter(t => t).map(t => t[0] === "_" && t.length === 2 ? { t: t[1], tief: true } : { t, tief: false });
+  let breite = 0; for (const tl of teile) { ctx.font = tl.tief ? f2 : f1; tl.w = ctx.measureText(tl.t).width; breite += tl.w; }
+  const pad = 3, x0 = ausrichtung === "center" ? x - breite / 2 : ausrichtung === "right" ? x - breite : x;
+  if (hintergrund) {
+    ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.strokeStyle = farbe; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const rx = x0 - pad - 2, ry = y - groesse * 0.62 - pad, rb = breite + 2 * pad + 4, rh = groesse * 1.24 + 2 * pad;
+    if (ctx.roundRect) ctx.roundRect(rx, ry, rb, rh, 5); else ctx.rect(rx, ry, rb, rh);
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = farbe; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  let xx = x0; for (const tl of teile) { ctx.font = tl.tief ? f2 : f1; ctx.fillText(tl.t, xx, tl.tief ? y + groesse * 0.28 : y); xx += tl.w; }
+  ctx.restore();
+}
+/** Breite einer Beschriftung (für Abstände) */
+function textBreite(ctx, text, groesse = 15) {
+  ctx.save(); ctx.font = `700 ${fs(groesse)}px ${css("--schrift")}`; const w = ctx.measureText(text.replace(/_/g, "")).width; ctx.restore(); return w;
+}
+function speichern(name, inhalt) {
+  const a = document.createElement("a"); a.href = inhalt; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function rgba(name, a) {
+  const h = css(name), r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/* Vektoren */
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const kreuz = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+
+/* ===================== Zahlen wie im Lernheft ===================== */
+// Zwischenergebnisse auf 2 Nachkommastellen, Volumen auf 1 Nachkommastelle
+const runde = (x, n) => Math.round((x + Math.sign(x) * 1e-9) * 10 ** n) / 10 ** n;
+const genau2 = x => Math.abs(x * 100 - Math.round(x * 100)) < 1e-6;
+const zt = x => (Math.round(x * 10000) / 10000).toLocaleString("de-DE", { maximumFractionDigits: 4, useGrouping: false });
+const zf = (x, n) => x.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n, useGrouping: false });
+/** Quadrat: {v: Wert zum Weiterrechnen, t: Text, g: gerundet?} */
+function qu(x) { const v = x * x; return genau2(v) ? { v: runde(v, 2), t: zt(v), g: false } : { v: runde(v, 2), t: zf(runde(v, 2), 2), g: true }; }
+function wu(x) { const w = Math.sqrt(x); return genau2(w) ? { v: runde(w, 2), t: zt(w), g: false } : { v: runde(w, 2), t: zf(runde(w, 2), 2), g: true }; }
+const gl = g => g ? "≈" : "=";
+const erg = s => `<span class="erg" title="antippen zum Aufdecken">${s}</span>`;
+const VAR = {
+  h: '<i class="ch">h</i>', s: '<i class="cs">s</i>', r: '<i class="cr">r</i>', d: '<i class="cr">d</i>',
+  a: '<i class="cr">a</i>', b: '<i class="cb">b</i>', e: '<i class="ce">e</i>',
+  hb: '<i class="chb">h</i><sub class="chb">b</sub>', G: "<i>G</i>", V: "<i>V</i>",
+  a2: '<i class="cr">a</i>/2', b2: '<i class="cb">b</i>/2',
+};
+const DRITTEL = "⅓";
+
+/* ===================== Seiten (Strecken) und Dreiecke ===================== */
+const SEITE = {
+  h:  { name: "h",   farbe: "--c-h" },
+  s:  { name: "s",   farbe: "--c-s" },
+  r:  { name: "r",   farbe: "--c-r" },
+  d:  { name: "d",   farbe: "--c-r" },
+  a:  { name: "a",   farbe: "--c-r" },
+  b:  { name: "b",   farbe: "--c-b" },
+  e:  { name: "e",   farbe: "--c-e" },
+  a2: { name: "a/2", farbe: "--c-r" },
+  b2: { name: "b/2", farbe: "--c-b" },
+  hb: { name: "hb",  farbe: "--c-hb" },
+  ma: { name: "a",   farbe: "--c-r" },   // Sechseck: Mitte bis Ecke
+};
+const sname = k => k === "hb" ? "h_b" : SEITE[k].name;
+const etikett = (k, rest) => `${k === "hb" ? "h_b" : SEITE[k].name}${rest.startsWith("²") ? "" : " "}${rest}`;
+
+/* ===================== Aufgaben aus dem Lernheft ===================== */
+const AUFGABEN = [
+  { gruppe: "Kegel: Wenn die Höhe fehlt, hilft Pythagoras", quelle: "Heft Aufgabe 4 · Buch S. 49 Nr. 5" },
+  { id: "4a", typ: "kegel_h", r: 6, s: 20, u: "dm", knopf: "4a) r = 6, s = 20" },
+  { id: "4b", typ: "kegel_h", d: 6, s: 20, u: "dm", knopf: "4b) d = 6, s = 20" },
+  { id: "4c", typ: "kegel_r", h: 6, s: 20, u: "m",  knopf: "4c) h = 6, s = 20" },
+  { id: "4d", typ: "kegel_ohne", d: 6, h: 20, u: "m", knopf: "4d) d = 6, h = 20" },
+  { gruppe: "Pyramide: Das Dreieck im Inneren", quelle: "Heft Aufgabe 5 · Buch S. 49 Nr. 4" },
+  { id: "5A", typ: "pyr_h", a: 6, b: 6, s: 12, u: "cm", knopf: "5A) a = 6, s = 12" },
+  { id: "5B", typ: "pyr_h", a: 6, b: 6, s: 24, u: "cm", knopf: "5B) a = 6, s = 24" },
+  { id: "5C", typ: "pyr_h", a: 5.5, b: 7.7, s: 9.9, u: "cm", knopf: "5C) a = 5,5, b = 7,7, s = 9,9" },
+  { id: "5D", typ: "pyr_hb", a: 5.5, b: 7.7, hb: 9.9, u: "cm", knopf: "5D) a = 5,5, b = 7,7, h<sub>b</sub> = 9,9" },
+  { gruppe: "Sechseckpyramide", quelle: "Heft Aufgabe 6 · Buch S. 49 Nr. 6" },
+  { id: "6b", typ: "sechs_h", a: 9, s: 12, u: "cm", knopf: "6b) a = 9, s = 12" },
+  { id: "6c", typ: "sechs_a", h: 9, s: 12, u: "cm", knopf: "6c) h = 9, s = 12" },
+  { gruppe: "Kegel-Detektiv", quelle: "Heft Aufgabe 7 · Buch S. 49 Nr. 7" },
+  { id: "7a", typ: "kegel_r", h: 10, s: 15, u: "cm", knopf: "7a) s = 15, h = 10" },
+  { id: "7b", typ: "kegel_sG", h: 10, G: 200, u: "cm", knopf: "7b) h = 10, G = 200" },
+  { id: "7c", typ: "kegel_sGV", G: 200, V: 600, u: "cm", knopf: "7c) G = 200, V = 600" },
+];
+
+/* ===================== Schritte bauen ===================== */
+// Ein Schritt: titel, text, zeilen (neue Rechenzeilen), lab (Beschriftungen der Strecken im Körper),
+// ergLab (Beschriftungen, die Ergebnisse sind), tri (gelbe Dreiecke), flach (Dreieck im Bild rechts),
+// ansicht, grund (Grundfläche einfärben), seite (Seitenfläche einfärben), speichen, quad (Werte der Quadrate), falle
+function Bauer(t) {
+  this.t = t; this.u = t.u; this.liste = []; this.lab = {}; this.ergLab = new Set(); this.quad = {};
+}
+Bauer.prototype.schritt = function (o) {
+  this.liste.push(Object.assign({ zeilen: [], tri: [], flach: null, ansicht: null, grund: false, seite: false,
+    speichen: false, falle: null, d: false }, o, { lab: Object.assign({}, this.lab), ergLab: new Set(this.ergLab), quad: Object.assign({}, this.quad) }));
+};
+Bauer.prototype.setze = function (k, text, istErg) { this.lab[k] = text; if (istErg) this.ergLab.add(k); else this.ergLab.delete(k); };
+Bauer.prototype.weg = function (k) { delete this.lab[k]; this.ergLab.delete(k); };
+
+const TXT = {
+  kegelDreieck: `Schneide den Kegel in Gedanken <b>senkrecht durch die Spitze</b>. Dann siehst du ein
+    <b>rechtwinkliges Dreieck</b> aus der <b style="color:var(--c-h)">Höhe h</b>, dem <b style="color:var(--c-r)">Radius r</b>
+    und der <b style="color:var(--c-s)">Mantellinie s</b>.<br>Der rechte Winkel liegt in der Mitte <b>M</b> der Grundfläche,
+    weil die Höhe senkrecht auf der Grundfläche steht. Die längste Seite (gegenüber vom rechten Winkel) ist <b>s</b>.`,
+  pyrDreieck: `Jetzt das Dreieck <b>im Inneren</b>: <b style="color:var(--c-h)">Höhe h</b>,
+    <b style="color:var(--c-e)">e</b> (Mitte bis Ecke) und <b style="color:var(--c-s)">Seitenkante s</b>.
+    Der rechte Winkel liegt unten in der Mitte <b>M</b>, weil die Höhe senkrecht auf der Grundfläche steht.
+    Die längste Seite ist <b>s</b>.`,
+};
+
+function volumenSchritte(B, G, Gzeile, h, mitAntwort = true, koerper = "Pyramide", hTxt = null) {
+  const u = B.u, V = runde(G * h / 3, 1);
+  B.schritt({ titel: "Grundfläche", text: `Für das Volumen brauchst du die <b>Grundfläche G</b>.`,
+    zeilen: [Gzeile], grund: true, ansicht: "schraeg" });
+  B.schritt({ titel: "Volumen", text: `Jetzt kennst du <i>G</i> und <i>h</i> und rechnest wie gewohnt:
+    <i>V</i> = ⅓ · <i>G</i> · <i>h</i>.` + (mitAntwort ? `<br><b>Antwort:</b> Das Volumen ${koerper === "Kegel" ? "des Kegels" : "der Pyramide"} beträgt etwa ${erg(zf(V, 1) + " " + u + "³")}.` : ""),
+    zeilen: [`<b>3. Volumen:</b> ${VAR.V} = ${DRITTEL} · ${Gzeile.includes("≈") ? zf(G, 2) : zt(G)} · ${hTxt || zt(h)} ≈ ${erg(zf(V, 1) + " " + u + "³")}`], grund: true, ansicht: "schraeg" });
+  return V;
+}
+
+/** Kegel: r (oder d) und s gegeben, h gesucht */
+function bKegelH(t) {
+  const B = new Bauer(t), u = t.u, mitD = t.d != null, r = mitD ? t.d / 2 : t.r;
+  if (mitD) B.setze("d", `= ${zt(t.d)} ${u}`); else B.setze("r", `= ${zt(r)} ${u}`);
+  B.setze("s", `= ${zt(t.s)} ${u}`); B.setze("h", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: ${mitD ? "Durchmesser" : "Radius"} und Mantellinie <i>s</i>.
+    Für das Volumen brauchst du aber die <b>Höhe h</b> – die fehlt!<br>Die Mantellinie ist schräg. Sie ist <b>nicht</b> die Höhe.`,
+    ansicht: "schraeg", d: mitD });
+  if (mitD) {
+    B.weg("d"); B.setze("r", `= ${zt(r)} ${u}`);
+    B.schritt({ titel: "Erst den Radius", text: `Der Durchmesser <i>d</i> geht einmal ganz durch die Grundfläche.
+      Der Radius ist die Hälfte davon.`, zeilen: [`<b>0. Radius:</b> ${VAR.r} = ${VAR.d} : 2 = ${zt(t.d)} : 2 = ${erg(zt(r) + " " + u)}`],
+      ansicht: "schraeg", falle: "Wer mit d statt mit r rechnet, bekommt ein falsches Ergebnis." });
+  }
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: TXT.kegelDreieck, zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.r}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S2 = qu(t.s), R2 = qu(r), H2 = runde(S2.v - R2.v, 2);
+  B.schritt({ titel: "Umstellen", text: `Gesucht ist <i>h</i>. Also stellst du nach <i>h</i>² um: Die längste Seite <i>s</i>
+    steht vorne, die bekannte kurze Seite <i>r</i> wird abgezogen.`,
+    zeilen: [`${VAR.h}² = ${VAR.s}² − ${VAR.r}²`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  B.quad = { s: S2.t, r: R2.t }; B.quad.h = zt(H2); B.setze("h", `² = ${zt(H2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Setze die Zahlen ein. Erst quadrieren, dann abziehen.`,
+    zeilen: [`<b>1. Höhe:</b> ${VAR.h}² = ${zt(t.s)}² − ${zt(r)}² ${gl(S2.g || R2.g)} ${S2.t} − ${R2.t} = ${erg(zt(H2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H = wu(H2); B.setze("h", `${gl(H.g)} ${H.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Noch steht da <i>h</i>². Für <i>h</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.h} = √${zt(H2)} ${gl(H.g)} ${erg(H.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck",
+    falle: `Die Wurzel nicht vergessen: Die Zahl unter der Wurzel ist erst <i>h</i>², noch nicht <i>h</i>.` });
+  const R2b = qu(r), G = runde(Math.PI * R2b.v, 2);
+  volumenSchritte(B, G, `<b>2. Grundfläche:</b> ${VAR.G} = π · ${zt(r)}² ≈ ${erg(zf(G, 2) + " " + u + "²")}`, H.v, true, "Kegel", H.t);
+  return B.liste;
+}
+
+/** Kegel: h und s gegeben, r gesucht (4c, 7a) */
+function bKegelR(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("s", `= ${zt(t.s)} ${u}`); B.setze("r", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Höhe <i>h</i> und Mantellinie <i>s</i>.
+    <b>Hier fehlt der Radius!</b> Ohne <i>r</i> kannst du die Grundfläche nicht ausrechnen.`, ansicht: "schraeg" });
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: TXT.kegelDreieck, zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.r}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  B.schritt({ titel: "Umstellen", text: `Gesucht ist <i>r</i>. Die längste Seite <i>s</i> steht vorne, die bekannte Höhe wird abgezogen.`,
+    zeilen: [`${VAR.r}² = ${VAR.s}² − ${VAR.h}²`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S2 = qu(t.s), H2 = qu(t.h), R2 = runde(S2.v - H2.v, 2);
+  B.quad = { s: S2.t, h: H2.t, r: zt(R2) }; B.setze("r", `² = ${zt(R2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Setze die Zahlen ein. Erst quadrieren, dann abziehen.`,
+    zeilen: [`<b>1. Radius:</b> ${VAR.r}² = ${zt(t.s)}² − ${zt(t.h)}² ${gl(S2.g || H2.g)} ${S2.t} − ${H2.t} = ${erg(zt(R2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const R = wu(R2); B.setze("r", `${gl(R.g)} ${R.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>r</i> ziehst du die Wurzel.<br><b>Trick:</b> Für die Grundfläche
+    brauchst du sowieso <i>r</i>² – das kannst du gleich einsetzen.`,
+    zeilen: [`${VAR.r} = √${zt(R2)} ${gl(R.g)} ${erg(R.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const G = runde(Math.PI * R2, 2);
+  volumenSchritte(B, G, `<b>2. Grundfläche:</b> ${VAR.G} = π · ${VAR.r}² = π · ${zt(R2)} ≈ ${erg(zf(G, 2) + " " + u + "²")}`, t.h, true, "Kegel");
+  return B.liste;
+}
+
+/** Kegel: d und h gegeben – Pythagoras gar nicht nötig (4d) */
+function bKegelOhne(t) {
+  const B = new Bauer(t), u = t.u, r = t.d / 2;
+  B.setze("d", `= ${zt(t.d)} ${u}`); B.setze("h", `= ${zt(t.h)} ${u}`);
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Durchmesser <i>d</i> und Höhe <i>h</i>.<br>
+    <b>Überlege zuerst:</b> Brauchst du hier den Satz des Pythagoras?`, ansicht: "schraeg", d: true });
+  B.weg("d"); B.setze("r", `= ${zt(r)} ${u}`); B.setze("s", "(brauchst du nicht)");
+  B.schritt({ titel: "Brauchst du das Dreieck?", text: `<b>Nein!</b> Das Dreieck aus <i>h</i>, <i>r</i> und <i>s</i> ist zwar da.
+    Aber <i>h</i> ist schon gegeben und <i>r</i> bekommst du aus <i>d</i>. Die Mantellinie <i>s</i> brauchst du für das Volumen gar nicht.`,
+    zeilen: [`<b>0. Radius:</b> ${VAR.r} = ${VAR.d} : 2 = ${zt(t.d)} : 2 = ${erg(zt(r) + " " + u)}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck", falle: "Nicht automatisch Pythagoras rechnen – erst schauen, was gegeben ist." });
+  const R2 = qu(r), G = runde(Math.PI * R2.v, 2);
+  volumenSchritte(B, G, `<b>2. Grundfläche:</b> ${VAR.G} = π · ${zt(r)}² ≈ ${erg(zf(G, 2) + " " + u + "²")}`, t.h, true, "Kegel");
+  return B.liste;
+}
+
+/** Kegel: r und h gegeben, s gesucht (nur Ausprobieren) */
+function bKegelS(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("r", `= ${zt(t.r)} ${u}`); B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("s", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Radius <i>r</i> und Höhe <i>h</i>. Gesucht: die Mantellinie <i>s</i>.`, ansicht: "schraeg" });
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: TXT.kegelDreieck, zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.r}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H2 = qu(t.h), R2 = qu(t.r), S2 = runde(H2.v + R2.v, 2);
+  B.quad = { h: H2.t, r: R2.t, s: zt(S2) }; B.setze("s", `² = ${zt(S2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Gesucht ist die <b>längste</b> Seite. Hier wird <b>addiert</b>.`,
+    zeilen: [`${VAR.s}² = ${zt(t.h)}² + ${zt(t.r)}² ${gl(H2.g || R2.g)} ${H2.t} + ${R2.t} = ${erg(zt(S2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S = wu(S2); B.setze("s", `${gl(S.g)} ${S.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>s</i> ziehst du die Wurzel.<br><b>Kontrolle:</b> <i>s</i> muss länger sein als <i>h</i> und als <i>r</i>.`,
+    zeilen: [`${VAR.s} = √${zt(S2)} ${gl(S.g)} ${erg(S.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  return B.liste;
+}
+
+/** Kegel-Detektiv 7b: h und G gegeben -> V, r², s */
+function bKegelSG(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("r", "= ?"); B.setze("s", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Höhe <i>h</i> = ${zt(t.h)} cm und Grundfläche <i>G</i> = ${zt(t.G)} cm².
+    Gesucht: Volumen <i>V</i> und Mantellinie <i>s</i>.`, ansicht: "schraeg", grund: true });
+  const V = runde(t.G * t.h / 3, 1);
+  B.schritt({ titel: "Volumen zuerst", text: `<i>G</i> und <i>h</i> sind gegeben – das Volumen geht sofort.`,
+    zeilen: [`${VAR.V} = ${DRITTEL} · ${zt(t.G)} · ${zt(t.h)} ≈ ${erg(zf(V, 1) + " " + u + "³")}`], grund: true, ansicht: "schraeg" });
+  const R2 = runde(t.G / Math.PI, 2); B.setze("r", `² ≈ ${zf(R2, 2)}`, true);
+  B.schritt({ titel: "r² aus der Grundfläche", text: `Für <i>s</i> brauchst du den Radius. Aus <i>G</i> = π · <i>r</i>² folgt <i>r</i>² = <i>G</i> : π.
+    Die Wurzel musst du nicht ziehen – im Pythagoras steht sowieso <i>r</i>².`,
+    zeilen: [`${VAR.r}² = ${VAR.G} : π = ${zt(t.G)} : π ≈ ${erg(zf(R2, 2))}`], grund: true, ansicht: "schraeg" });
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: TXT.kegelDreieck, zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.r}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H2 = qu(t.h), S2 = runde(H2.v + R2, 2);
+  B.quad = { h: H2.t, r: zf(R2, 2), s: zt(S2) }; B.setze("s", `² = ${zt(S2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Gesucht ist die längste Seite <i>s</i>. Hier wird <b>addiert</b>.`,
+    zeilen: [`${VAR.s}² = ${zt(t.h)}² + ${zf(R2, 2)} = ${H2.t} + ${zf(R2, 2)} = ${erg(zt(S2))}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S = wu(S2); B.setze("s", `${gl(S.g)} ${S.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>s</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.s} = √${zt(S2)} ${gl(S.g)} ${erg(S.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  return B.liste;
+}
+
+/** Kegel-Detektiv 7c: G und V gegeben -> h (rückwärts), dann s */
+function bKegelSGV(t) {
+  const B = new Bauer(t), u = t.u, h = runde(3 * t.V / t.G, 2);
+  B.setze("h", "= ?"); B.setze("r", "= ?"); B.setze("s", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Grundfläche <i>G</i> = ${zt(t.G)} cm² und Volumen <i>V</i> = ${zt(t.V)} cm³.
+    Gesucht: Höhe <i>h</i> und Mantellinie <i>s</i>.`, ansicht: "schraeg", grund: true });
+  B.setze("h", `= ${zt(h)} ${u}`, true);
+  B.schritt({ titel: "Höhe rückwärts", text: `Fahrplan „Rückwärts rechnen“: Formel hinschreiben, mit 3 malnehmen, durch die bekannte Zahl teilen.`,
+    zeilen: [`${DRITTEL} · ${zt(t.G)} · ${VAR.h} = ${zt(t.V)} &nbsp; | · 3`,
+             `${zt(t.G)} · ${VAR.h} = ${zt(3 * t.V)} &nbsp; | : ${zt(t.G)}`, `${VAR.h} = ${erg(zt(h) + " " + u)}`], ansicht: "schraeg" });
+  const R2 = runde(t.G / Math.PI, 2); B.setze("r", `² ≈ ${zf(R2, 2)}`, true);
+  B.schritt({ titel: "r² aus der Grundfläche", text: `Aus <i>G</i> = π · <i>r</i>² folgt <i>r</i>² = <i>G</i> : π. Wurzel ziehen ist nicht nötig.`,
+    zeilen: [`${VAR.r}² = ${zt(t.G)} : π ≈ ${erg(zf(R2, 2))}`], grund: true, ansicht: "schraeg" });
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: TXT.kegelDreieck, zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.r}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H2 = qu(h), S2 = runde(H2.v + R2, 2);
+  B.quad = { h: H2.t, r: zf(R2, 2), s: zt(S2) }; B.setze("s", `² = ${zt(S2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Gesucht ist die längste Seite <i>s</i>. Hier wird <b>addiert</b>.`,
+    zeilen: [`${VAR.s}² = ${zt(h)}² + ${zf(R2, 2)} = ${H2.t} + ${zf(R2, 2)} = ${erg(zt(S2))}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S = wu(S2); B.setze("s", `${gl(S.g)} ${S.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>s</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.s} = √${zt(S2)} ${gl(S.g)} ${erg(S.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  return B.liste;
+}
+
+/** Pyramide (Quadrat/Rechteck): e² über die Grundfläche */
+function eSchritte(B, t) {
+  const u = B.u, quadrat = t.a === t.b, a2 = t.a / 2, b2 = t.b / 2;
+  B.setze("a2", `= ${zt(a2)} ${u}`); B.setze("b2", `= ${zt(b2)} ${u}`); B.setze("e", "= ?");
+  B.weg("a"); B.weg("b");
+  const merke = { h: B.lab.h, s: B.lab.s, hE: B.ergLab.has("h"), sE: B.ergLab.has("s") }; B.weg("h"); B.weg("s");
+  B.schritt({ titel: "Erst unten: Mitte bis Ecke", text: `Die Höhe steht in der Mitte <b>M</b>, die Seitenkante endet an einer Ecke.
+    Deshalb brauchst du zuerst die Strecke <b style="color:var(--c-e)">e</b> von der Mitte bis zur Ecke.<br>
+    In der Grundfläche steckt dafür ein <b>rechtwinkliges Dreieck</b> aus der halben Seite <i>a</i>/2,
+    der halben Seite <i>b</i>/2${quadrat ? " (beim Quadrat ist <i>b</i> = <i>a</i>)" : ""} und <i>e</i>.`,
+    zeilen: [`<b>Pythagoras unten:</b> ${VAR.e}² = (${VAR.a2})² + (${VAR.b2})²`], tri: ["basis"], flach: "basis", ansicht: "oben",
+    falle: "e ist nicht die halbe Grundkante – e geht schräg bis in die Ecke." });
+  const A2 = qu(a2), B2 = qu(b2), E2 = runde(A2.v + B2.v, 2);
+  B.quad = { a2: A2.t, b2: B2.t, e: zt(E2) }; B.setze("e", `² = ${zt(E2)}`, true);
+  B.schritt({ titel: "e² ausrechnen", text: `Halbe Seiten einsetzen und quadrieren.<br><b>Tipp:</b> Die Wurzel aus <i>e</i>² brauchst du nicht –
+    im nächsten Dreieck steht sowieso <i>e</i>².`,
+    zeilen: [`<b>1. Mitte bis Ecke:</b> ${VAR.e}² = ${zt(a2)}² + ${zt(b2)}² ${gl(A2.g || B2.g)} ${A2.t} + ${B2.t} = ${erg(zt(E2))}`],
+    tri: ["basis"], flach: "basis", ansicht: "oben" });
+  B.setze("h", merke.h, merke.hE); B.setze("s", merke.s, merke.sE);
+  return E2;
+}
+function pyrG(B, t) {
+  const quadrat = t.a === t.b, G = runde(t.a * t.b, 2), u = B.u;
+  return { G, z: `<b>2. Grundfläche:</b> ${VAR.G} = ${quadrat ? `${VAR.a} · ${VAR.a}` : `${VAR.a} · ${VAR.b}`} = ${zt(t.a)} · ${zt(t.b)} = ${erg(zt(G) + " " + u + "²")}` };
+}
+function pyrGegeben(B, t, extra) {
+  const u = B.u, quadrat = t.a === t.b;
+  B.setze("a", `= ${zt(t.a)} ${u}`); if (!quadrat) B.setze("b", `= ${zt(t.b)} ${u}`);
+  return quadrat ? "quadratische Pyramide" : "Rechteckpyramide";
+}
+/** Pyramide: a, b, s gegeben, h gesucht */
+function bPyrH(t) {
+  const B = new Bauer(t), u = t.u, art = pyrGegeben(B, t);
+  B.setze("s", `= ${zt(t.s)} ${u}`); B.setze("h", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: ${art} mit Grundkante${t.a === t.b ? " <i>a</i>" : "n <i>a</i>, <i>b</i>"} und Seitenkante <i>s</i>.
+    Für das Volumen fehlt die <b>Höhe h</b>.`, ansicht: "schraeg", falle: "Die Seitenkante s ist schräg – sie ist nicht die Höhe!" });
+  const E2 = eSchritte(B, t);
+  B.weg("a2"); B.weg("b2");
+  B.schritt({ titel: "Das Dreieck im Inneren", text: TXT.pyrDreieck, zeilen: [`<b>Pythagoras innen:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.e}²
+    &nbsp;→&nbsp; ${VAR.h}² = ${VAR.s}² − ${VAR.e}²`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S2 = qu(t.s), H2 = runde(S2.v - E2, 2);
+  B.quad = { s: S2.t, e: zt(E2), h: zt(H2) }; B.setze("h", `² = ${zt(H2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `<i>e</i>² hast du schon – das setzt du direkt ein.`,
+    zeilen: [`<b>2. Höhe:</b> ${VAR.h}² = ${zt(t.s)}² − ${zt(E2)} ${gl(S2.g)} ${S2.t} − ${zt(E2)} = ${erg(zt(H2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H = wu(H2); B.setze("h", `${gl(H.g)} ${H.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>h</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.h} = √${zt(H2)} ${gl(H.g)} ${erg(H.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const g = pyrG(B, t); g.z = g.z.replace("2. Grundfläche", "3. Grundfläche");
+  volumenSchritte(B, g.G, g.z, H.v, true, "Pyramide", H.t);
+  B.liste[B.liste.length - 1].zeilen[0] = B.liste[B.liste.length - 1].zeilen[0].replace("3. Volumen", "4. Volumen");
+  return B.liste;
+}
+/** Pyramide: a, b, h gegeben, s gesucht (nur Ausprobieren) */
+function bPyrS(t) {
+  const B = new Bauer(t), u = t.u, art = pyrGegeben(B, t);
+  B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("s", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: ${art} und ihre Höhe <i>h</i>. Gesucht: die Seitenkante <i>s</i>.`, ansicht: "schraeg" });
+  const E2 = eSchritte(B, t);
+  B.weg("a2"); B.weg("b2");
+  B.schritt({ titel: "Das Dreieck im Inneren", text: TXT.pyrDreieck, zeilen: [`<b>Pythagoras innen:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.e}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H2 = qu(t.h), S2 = runde(H2.v + E2, 2);
+  B.quad = { h: H2.t, e: zt(E2), s: zt(S2) }; B.setze("s", `² = ${zt(S2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Gesucht ist die längste Seite – hier wird <b>addiert</b>.`,
+    zeilen: [`<b>2. Seitenkante:</b> ${VAR.s}² = ${zt(t.h)}² + ${zt(E2)} ${gl(H2.g)} ${H2.t} + ${zt(E2)} = ${erg(zt(S2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S = wu(S2); B.setze("s", `${gl(S.g)} ${S.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>s</i> ziehst du die Wurzel. <b>Kontrolle:</b> <i>s</i> ist länger als <i>h</i>.`,
+    zeilen: [`${VAR.s} = √${zt(S2)} ${gl(S.g)} ${erg(S.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  return B.liste;
+}
+/** Rechteckpyramide mit Seitenhöhe h_b (5D) */
+function bPyrHb(t) {
+  const B = new Bauer(t), u = t.u; pyrGegeben(B, t);
+  B.setze("hb", `= ${zt(t.hb)} ${u}`); B.setze("h", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: <i>a</i>, <i>b</i> und die <b style="color:var(--c-hb)">Seitenhöhe h<sub>b</sub></b>.
+    Das ist die Höhe der <b>Seitenfläche über b</b> (türkis): von der Mitte der Kante <i>b</i> hoch zur Spitze.`,
+    ansicht: "schraeg", seite: true, falle: "h<sub>b</sub> ist schräg und deshalb nicht die Höhe h der Pyramide." });
+  B.weg("a"); B.weg("b"); B.setze("a2", `= ${zt(t.a / 2)} ${u}`);
+  B.schritt({ titel: "Wo steckt das Dreieck?", text: `Diesmal besteht das Dreieck aus der <b style="color:var(--c-h)">Höhe h</b>,
+    der <b style="color:var(--c-hb)">Seitenhöhe h<sub>b</sub></b> und der Strecke von der Mitte <b>M</b> bis zur Mitte der Kante <i>b</i>.
+    Diese Strecke ist genau <b style="color:var(--c-r)">a/2</b> lang. Der rechte Winkel liegt wieder in <b>M</b>; die längste Seite ist <i>h</i><sub>b</sub>.`,
+    zeilen: [`<b>Pythagoras:</b> ${VAR.hb}² = ${VAR.h}² + (${VAR.a2})² &nbsp;→&nbsp; ${VAR.h}² = ${VAR.hb}² − (${VAR.a2})²`],
+    tri: ["seite"], flach: "seite", ansicht: "dreieck", seite: true });
+  const HB2 = qu(t.hb), A2 = qu(t.a / 2), H2 = runde(HB2.v - A2.v, 2);
+  B.quad = { hb: HB2.t, a2: A2.t, h: zt(H2) }; B.setze("h", `² = ${zt(H2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Erst quadrieren, dann abziehen.`,
+    zeilen: [`<b>1. Höhe:</b> ${VAR.h}² = ${zt(t.hb)}² − ${zt(t.a / 2)}² ${gl(HB2.g || A2.g)} ${HB2.t} − ${A2.t} = ${erg(zt(H2))}`],
+    tri: ["seite"], flach: "seite", ansicht: "dreieck" });
+  const H = wu(H2); B.setze("h", `${gl(H.g)} ${H.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>h</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.h} = √${zt(H2)} ${gl(H.g)} ${erg(H.t + " " + u)}`], tri: ["seite"], flach: "seite", ansicht: "dreieck" });
+  B.weg("a2");
+  const g = pyrG(B, t);
+  volumenSchritte(B, g.G, g.z, H.v, true, "Pyramide", H.t);
+  return B.liste;
+}
+/** Sechseckpyramide: Speichen-Schritt */
+function sechsSpeichen(B, t) {
+  const merke = { h: B.lab.h, s: B.lab.s, hE: B.ergLab.has("h"), sE: B.ergLab.has("s") }; B.weg("h"); B.weg("s");
+  B.schritt({ titel: "Mitte bis Ecke = a", text: `Das regelmäßige Sechseck besteht aus <b>6 gleichseitigen Dreiecken</b>.
+    Deshalb ist die Strecke von der Mitte <b>M</b> bis zu einer Ecke <b>genau a</b> lang – so lang wie eine Grundkante.`,
+    ansicht: "oben", speichen: true });
+  if (merke.h != null) B.setze("h", merke.h, merke.hE); if (merke.s != null) B.setze("s", merke.s, merke.sE);
+}
+function sechsG(B, a2Text, a2Wert) {
+  const G = runde(2.598 * a2Wert, 2);
+  return { G, z: `<b>2. Grundfläche:</b> ${VAR.G} ≈ 2,598 · ${a2Text} ≈ ${erg(zf(G, 2) + " " + B.u + "²")}` };
+}
+/** Sechseckpyramide: a, s gegeben -> h */
+function bSechsH(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("a", `= ${zt(t.a)} ${u}`); B.setze("s", `= ${zt(t.s)} ${u}`); B.setze("h", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Grundkante <i>a</i> und Seitenkante <i>s</i>. Für das Volumen fehlt die <b>Höhe h</b>.`,
+    ansicht: "schraeg", falle: "Die Seitenkante s ist schräg – sie ist nicht die Höhe!" });
+  B.setze("ma", `= ${zt(t.a)} ${u}`);
+  sechsSpeichen(B, t);
+  B.weg("a");
+  B.schritt({ titel: "Das Dreieck im Inneren", text: `Höhe <i>h</i>, die Strecke <i>a</i> (Mitte bis Ecke) und die Seitenkante <i>s</i>
+    bilden ein rechtwinkliges Dreieck. Der rechte Winkel liegt in <b>M</b>, die längste Seite ist <i>s</i>.`,
+    zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.a}² &nbsp;→&nbsp; ${VAR.h}² = ${VAR.s}² − ${VAR.a}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S2 = qu(t.s), A2 = qu(t.a), H2 = runde(S2.v - A2.v, 2);
+  B.quad = { s: S2.t, ma: A2.t, h: zt(H2) }; B.setze("h", `² = ${zt(H2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Erst quadrieren, dann abziehen.`,
+    zeilen: [`<b>1. Höhe:</b> ${VAR.h}² = ${zt(t.s)}² − ${zt(t.a)}² ${gl(S2.g || A2.g)} ${S2.t} − ${A2.t} = ${erg(zt(H2))}`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H = wu(H2); B.setze("h", `${gl(H.g)} ${H.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>h</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.h} = √${zt(H2)} ${gl(H.g)} ${erg(H.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  B.weg("ma");
+  const g = sechsG(B, `${zt(t.a)}² = 2,598 · ${A2.t}`, A2.v);
+  g.z = `<b>2. Grundfläche:</b> ${VAR.G} ≈ 2,598 · ${VAR.a}² = 2,598 · ${A2.t} ≈ ${erg(zf(g.G, 2) + " " + u + "²")}`;
+  volumenSchritte(B, g.G, g.z, H.v, true, "Pyramide", H.t);
+  return B.liste;
+}
+/** Sechseckpyramide: h, s gegeben -> a (6c) */
+function bSechsA(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("s", `= ${zt(t.s)} ${u}`); B.setze("ma", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Höhe <i>h</i> und Seitenkante <i>s</i>. <b>Jetzt fehlt a!</b>`, ansicht: "schraeg" });
+  sechsSpeichen(B, t);
+  B.schritt({ titel: "Das Dreieck im Inneren", text: `Höhe <i>h</i>, die Strecke <i>a</i> (Mitte bis Ecke) und die Seitenkante <i>s</i>
+    bilden ein rechtwinkliges Dreieck. Der rechte Winkel liegt in <b>M</b>, die längste Seite ist <i>s</i>.`,
+    zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.a}² &nbsp;→&nbsp; ${VAR.a}² = ${VAR.s}² − ${VAR.h}²`],
+    tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S2 = qu(t.s), H2 = qu(t.h), A2 = runde(S2.v - H2.v, 2);
+  B.quad = { s: S2.t, h: H2.t, ma: zt(A2) }; B.setze("ma", `² = ${zt(A2)}`, true);
+  const A = wu(A2);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Erst quadrieren, dann abziehen.`,
+    zeilen: [`<b>1. Grundkante:</b> ${VAR.a}² = ${zt(t.s)}² − ${zt(t.h)}² ${gl(S2.g || H2.g)} ${S2.t} − ${H2.t} = ${erg(zt(A2))}
+      &nbsp; (${VAR.a} ${gl(A.g)} ${erg(A.t + " " + u)})`], tri: ["innen"], flach: "innen", ansicht: "dreieck",
+    falle: `Für <i>G</i> brauchst du <i>a</i>² – das hast du jetzt schon. Die Wurzel musst du gar nicht ziehen.` });
+  B.setze("ma", `${gl(A.g)} ${A.t} ${u}`, true);
+  const G = runde(2.598 * A2, 2);
+  volumenSchritte(B, G, `<b>2. Grundfläche:</b> ${VAR.G} ≈ 2,598 · ${VAR.a}² = 2,598 · ${zt(A2)} ≈ ${erg(zf(G, 2) + " " + u + "²")}`, t.h, true, "Pyramide");
+  return B.liste;
+}
+/** Sechseckpyramide: a, h gegeben -> s (nur Ausprobieren) */
+function bSechsS(t) {
+  const B = new Bauer(t), u = t.u;
+  B.setze("a", `= ${zt(t.a)} ${u}`); B.setze("h", `= ${zt(t.h)} ${u}`); B.setze("s", "= ?");
+  B.schritt({ titel: "Was ist gegeben?", text: `Gegeben: Grundkante <i>a</i> und Höhe <i>h</i>. Gesucht: die Seitenkante <i>s</i>.`, ansicht: "schraeg" });
+  B.setze("ma", `= ${zt(t.a)} ${u}`); sechsSpeichen(B, t); B.weg("a");
+  B.schritt({ titel: "Das Dreieck im Inneren", text: `Höhe <i>h</i>, <i>a</i> (Mitte bis Ecke) und Seitenkante <i>s</i> bilden ein rechtwinkliges Dreieck.`,
+    zeilen: [`<b>Pythagoras:</b> ${VAR.s}² = ${VAR.h}² + ${VAR.a}²`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const H2 = qu(t.h), A2 = qu(t.a), S2 = runde(H2.v + A2.v, 2);
+  B.quad = { h: H2.t, ma: A2.t, s: zt(S2) }; B.setze("s", `² = ${zt(S2)}`, true);
+  B.schritt({ titel: "Einsetzen und rechnen", text: `Gesucht ist die längste Seite – hier wird <b>addiert</b>.`,
+    zeilen: [`${VAR.s}² = ${zt(t.h)}² + ${zt(t.a)}² ${gl(H2.g || A2.g)} ${H2.t} + ${A2.t} = ${erg(zt(S2))}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  const S = wu(S2); B.setze("s", `${gl(S.g)} ${S.t} ${u}`, true);
+  B.schritt({ titel: "Wurzel ziehen", text: `Für <i>s</i> ziehst du die Wurzel.`,
+    zeilen: [`${VAR.s} = √${zt(S2)} ${gl(S.g)} ${erg(S.t + " " + u)}`], tri: ["innen"], flach: "innen", ansicht: "dreieck" });
+  return B.liste;
+}
+
+/* ===================== Aufgabe -> Körper und Schritte ===================== */
+function aufbereiten(t) {
+  // liefert { art, r, a, b, h, schritte, titel, text, fehler }
+  const o = { t, fehler: null };
+  const zuKlein = (lang, kurz, nl, nk) => `Das geht nicht: ${nl} muss länger sein als ${nk}. Im rechtwinkligen Dreieck ist die Seite
+    gegenüber vom rechten Winkel immer die <b>längste</b> Seite.`;
+  switch (t.typ) {
+    case "kegel_h": { const r = t.d != null ? t.d / 2 : t.r; if (t.s <= r) { o.fehler = zuKlein(t.s, r, "s", "r"); break; }
+      Object.assign(o, { art: "kegel", r, h: Math.sqrt(t.s ** 2 - r ** 2), schritte: bKegelH(t),
+        text: `Kegel mit ${t.d != null ? "d = " + zt(t.d) : "r = " + zt(r)} ${t.u} und s = ${zt(t.s)} ${t.u}. Berechne das Volumen.` }); break; }
+    case "kegel_r": if (t.s <= t.h) { o.fehler = zuKlein(t.s, t.h, "s", "h"); break; }
+      Object.assign(o, { art: "kegel", r: Math.sqrt(t.s ** 2 - t.h ** 2), h: t.h, schritte: bKegelR(t),
+        text: `Kegel mit h = ${zt(t.h)} ${t.u} und s = ${zt(t.s)} ${t.u}. Berechne ${t.id ? "Radius, Grundfläche und Volumen" : "den Radius und das Volumen"}.` }); break;
+    case "kegel_ohne": Object.assign(o, { art: "kegel", r: t.d / 2, h: t.h, schritte: bKegelOhne(t),
+        text: `Kegel mit d = ${zt(t.d)} ${t.u} und h = ${zt(t.h)} ${t.u}. Überlege zuerst: Brauchst du hier den Pythagoras?` }); break;
+    case "kegel_s": Object.assign(o, { art: "kegel", r: t.r, h: t.h, schritte: bKegelS(t),
+        text: `Kegel mit r = ${zt(t.r)} cm und h = ${zt(t.h)} cm. Berechne die Mantellinie s.` }); break;
+    case "kegel_sG": Object.assign(o, { art: "kegel", r: Math.sqrt(t.G / Math.PI), h: t.h, schritte: bKegelSG(t),
+        text: `Kegel mit h = ${zt(t.h)} cm und G = ${zt(t.G)} cm². Berechne V und s.` }); break;
+    case "kegel_sGV": Object.assign(o, { art: "kegel", r: Math.sqrt(t.G / Math.PI), h: 3 * t.V / t.G, schritte: bKegelSGV(t),
+        text: `Kegel mit G = ${zt(t.G)} cm² und V = ${zt(t.V)} cm³. Berechne h und s.` }); break;
+    case "pyr_h": { const e2 = (t.a / 2) ** 2 + (t.b / 2) ** 2; if (t.s ** 2 <= e2) { o.fehler = `Das geht nicht: Die Seitenkante s ist zu kurz.
+        Sie muss länger sein als e (Mitte bis Ecke, hier e ≈ ${zf(Math.sqrt(e2), 2)} cm) – sonst reicht sie gar nicht bis zur Spitze.`; break; }
+      Object.assign(o, { art: "pyr", a: t.a, b: t.b, h: Math.sqrt(t.s ** 2 - e2), schritte: bPyrH(t),
+        text: `${t.a === t.b ? "Quadratische Pyramide" : "Rechteckpyramide"} mit a = ${zt(t.a)} ${t.u}${t.a === t.b ? "" : ", b = " + zt(t.b) + " " + t.u} und s = ${zt(t.s)} ${t.u}. Berechne das Volumen.` }); break; }
+    case "pyr_s": Object.assign(o, { art: "pyr", a: t.a, b: t.b, h: t.h, schritte: bPyrS(t),
+        text: `${t.a === t.b ? "Quadratische Pyramide" : "Rechteckpyramide"} mit a = ${zt(t.a)} cm${t.a === t.b ? "" : ", b = " + zt(t.b) + " cm"} und h = ${zt(t.h)} cm. Berechne die Seitenkante s.` }); break;
+    case "pyr_hb": if (t.hb <= t.a / 2) { o.fehler = zuKlein(t.hb, t.a / 2, "h<sub>b</sub>", "a/2"); break; }
+      Object.assign(o, { art: "pyr", a: t.a, b: t.b, h: Math.sqrt(t.hb ** 2 - (t.a / 2) ** 2), schritte: bPyrHb(t),
+        text: `Rechteckpyramide mit a = ${zt(t.a)} ${t.u}, b = ${zt(t.b)} ${t.u} und der Seitenhöhe h<sub>b</sub> = ${zt(t.hb)} ${t.u}. Berechne das Volumen.` }); break;
+    case "sechs_h": if (t.s <= t.a) { o.fehler = zuKlein(t.s, t.a, "s", "a"); break; }
+      Object.assign(o, { art: "sechs", a: t.a, h: Math.sqrt(t.s ** 2 - t.a ** 2), schritte: bSechsH(t),
+        text: `Sechseckpyramide mit a = ${zt(t.a)} ${t.u} und s = ${zt(t.s)} ${t.u}. Berechne das Volumen.` }); break;
+    case "sechs_a": if (t.s <= t.h) { o.fehler = zuKlein(t.s, t.h, "s", "h"); break; }
+      Object.assign(o, { art: "sechs", a: Math.sqrt(t.s ** 2 - t.h ** 2), h: t.h, schritte: bSechsA(t),
+        text: `Sechseckpyramide mit h = ${zt(t.h)} ${t.u} und s = ${zt(t.s)} ${t.u}. Jetzt fehlt a. Berechne das Volumen.` }); break;
+    case "sechs_s": Object.assign(o, { art: "sechs", a: t.a, h: t.h, schritte: bSechsS(t),
+        text: `Sechseckpyramide mit a = ${zt(t.a)} cm und h = ${zt(t.h)} cm. Berechne die Seitenkante s.` }); break;
+  }
+  if (!o.fehler) o.geo = geometrie(o);
+  return o;
+}
+
+/* ===================== Geometrie ===================== */
+const PHI = 20 * Math.PI / 180;   // Lage des Randpunkts P beim Kegel (vorne rechts)
+function geometrie(o) {
+  const V = [], F = [], E = [];
+  let n, ecken = [];
+  if (o.art === "kegel") { n = 96; for (let k = 0; k < n; k++) { const t = PHI + 2 * Math.PI * k / n; ecken.push(v3(o.r * Math.cos(t), 0, o.r * Math.sin(t))); } }
+  else if (o.art === "pyr") { const a = o.a / 2, b = o.b / 2; ecken = [v3(a, 0, b), v3(-a, 0, b), v3(-a, 0, -b), v3(a, 0, -b)]; n = 4; }
+  else { n = 6; for (let k = 0; k < 6; k++) { const t = 2 * Math.PI * k / 6; ecken.push(v3(o.a * Math.cos(t), 0, o.a * Math.sin(t))); } }
+  ecken.forEach(e => V.push(e));
+  const S = v3(0, o.h, 0); V.push(S); const iS = n;
+  const M = v3(0, 0, 0), innen = v3(0, o.h * 0.25, 0);
+  const flaeche = (idx, art) => {
+    const a = V[idx[0]], b = V[idx[1]], c = V[idx[2]];
+    let nn = norm(kreuz(sub(b, a), sub(c, a)));
+    const sp = mul(idx.reduce((q, i) => add(q, V[i]), v3(0, 0, 0)), 1 / idx.length);
+    if (dot(nn, sub(sp, innen)) < 0) nn = mul(nn, -1);
+    F.push({ idx, art, n: nn, sp });
+  };
+  flaeche([...Array(n).keys()], "grund");
+  for (let k = 0; k < n; k++) flaeche([k, (k + 1) % n, iS], "mantel");
+  const kegel = o.art === "kegel";
+  for (let k = 0; k < n; k++) {
+    E.push({ i: k, j: (k + 1) % n, art: kegel ? "kreis" : "kante", f: [0, 1 + k] });
+    E.push({ i: k, j: iS, art: kegel ? "linie" : "schraeg", f: [1 + (k - 1 + n) % n, 1 + k] });
+  }
+  // besondere Punkte
+  const C = ecken[0];                                     // Kegel: Randpunkt P; Pyramide/Sechseck: Ecke
+  const F2 = o.art === "pyr" ? v3(o.a / 2, 0, 0) : null;  // Mitte der Kante b
+  const rmax = Math.max(...ecken.map(e => Math.hypot(e.x, e.z)));
+  // Index der Seitenfläche über b (Kante von Ecke 3 zu Ecke 0 bei x = a/2)
+  const seiteIdx = o.art === "pyr" ? 1 + 3 : -1;
+  return { V, F, E, iS, n, M, S, C, F2, ecken, rmax, art: o.art, seiteIdx, o };
+}
+/** Endpunkte der Strecken */
+function strecke(g, k) {
+  const { M, S, C, F2, ecken } = g;
+  switch (k) {
+    case "h": return [M, S];
+    case "r": return [M, C];
+    case "ma": return [M, C];
+    case "e": return [M, C];
+    case "s": return [C, S];
+    case "d": return [mul(C, -1), C];
+    case "a": return g.art === "pyr" ? [ecken[1], ecken[0]] : [ecken[0], ecken[1]];
+    case "b": return [ecken[3], ecken[0]];
+    case "a2": return [M, F2];
+    case "b2": return [F2, C];
+    case "hb": return [F2, S];
+  }
+  return null;
+}
+/** Dreiecke: Ecken [rechter Winkel, A, B], senkrechte Seite, waagerechte Seite, längste Seite */
+function dreieck(g, id) {
+  const { M, S, C, F2 } = g;
+  if (id === "basis") return { pts: [F2, M, C], senk: "b2", waag: "a2", hyp: "e", lS: g.o.b / 2, lW: g.o.a / 2 };
+  if (id === "seite") return { pts: [M, F2, S], senk: "h", waag: "a2", hyp: "hb", lS: g.o.h, lW: g.o.a / 2 };
+  const waag = g.art === "kegel" ? "r" : g.art === "pyr" ? "e" : "ma";
+  return { pts: [M, C, S], senk: "h", waag, hyp: "s", lS: g.o.h, lW: Math.hypot(C.x, C.z) };
+}
+
+/* ===================== Zustand ===================== */
+let AKT = null, schritt = 0, verdeckt = false, drehen = false, folgen = true, quadrate = false;
+let freiModus = false, aufgabeId = "4a";
+const FREI = { koerper: "kegel", gesucht: "h", r: 4, s: 9, h: 8, a: 6, b: 4, };
+const kam = { yaw: -0.6, pitch: 0.35, zoom: 1, ziel: null };
+
+function ladeAufgabe(t, behalteSchritt = false) {
+  AKT = aufbereiten(t);
+  if (!behalteSchritt) schritt = 0;
+  if (AKT.schritte) schritt = Math.min(schritt, AKT.schritte.length - 1);
+  einpassen();
+  if (!behalteSchritt) kameraZu(AKT.schritte ? AKT.schritte[0].ansicht : "schraeg", true);
+  oberflaeche();
+}
+function aktSchritt() { return AKT && AKT.schritte ? AKT.schritte[schritt] : null; }
+
+/* ===================== Kamera / Projektion ===================== */
+const szene = leinwand($("szene"), () => { einpassen(); });
+let SK = 30, pivot = v3(0, 3, 0), DIST = 70;
+function einpassen() {
+  if (!AKT || !AKT.geo) return;
+  const g = AKT.geo, R = Math.hypot(g.rmax, g.o.h / 2);
+  pivot = v3(0, g.o.h / 2, 0); DIST = 6 * R + 10;
+  SK = Math.min(szene.b, szene.h) / (2.35 * R);
+}
+function kamDaten() {
+  return { cy: Math.cos(kam.yaw), sy: Math.sin(kam.yaw), cp: Math.cos(kam.pitch), sp: Math.sin(kam.pitch) };
+}
+function drehe(p, k) {
+  const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z;
+  return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1);
+}
+function proj(p, k) {
+  const q = drehe(sub(p, pivot), k), f = DIST / (DIST - q.z), s = SK * kam.zoom;
+  return { x: szene.b / 2 + s * f * q.x, y: szene.h / 2 - s * f * q.y, z: q.z };
+}
+function vorne(F, k) {
+  const nk = drehe(F.n, k), pk = drehe(sub(F.sp, pivot), k);
+  return dot(nk, v3(-pk.x, -pk.y, DIST - pk.z)) > 1e-6;
+}
+function zielAnsicht(name) {
+  if (name === "oben") return { yaw: 0, pitch: 1.45 };
+  if (name === "vorn") return { yaw: 0, pitch: 0.06 };
+  if (name === "dreieck" && AKT && AKT.geo) {
+    const st = aktSchritt(), id = st && st.tri.length ? st.tri[0] : "innen";
+    const d = dreieck(AKT.geo, id === "basis" ? "innen" : id);
+    // Ebene durch M, S und den Punkt am Boden: Blick senkrecht darauf
+    const P = d.pts[0] === AKT.geo.M ? d.pts[1] : d.pts[0];
+    const n = norm(v3(-P.z, 0, P.x));
+    return { yaw: Math.atan2(-n.x, n.z) - 0.3, pitch: 0.14 };
+  }
+  return { yaw: -0.6, pitch: 0.35 };
+}
+function kameraZu(name, sofort = false) {
+  if (!name) return;
+  const z = zielAnsicht(name);
+  if (sofort) { kam.yaw = z.yaw; kam.pitch = z.pitch; kam.ziel = null; } else kam.ziel = z;
+  if (drehen) drehenSetzen(false);
+}
+
+/* ===================== Zeichnen 3D ===================== */
+const LICHT = norm(v3(-0.5, 0.9, 0.7));
+function poly(ctx, pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }
+function linie(ctx, a, c, farbe, breite, gestrichelt) {
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round";
+  if (gestrichelt) ctx.setLineDash([7, 6]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore();
+}
+function zeichne() {
+  const { ctx, b, h } = szene;
+  ctx.clearRect(0, 0, b, h);
+  if (!AKT) return;
+  if (AKT.fehler) {
+    ctx.save(); ctx.fillStyle = "#c62828"; ctx.font = `700 ${fs(20)}px ${css("--schrift")}`; ctx.textAlign = "center";
+    ctx.fillText("Dieser Körper geht nicht!", b / 2, h / 2 - fs(14));
+    ctx.font = `${fs(16)}px ${css("--schrift")}`; ctx.fillStyle = "#1b2430";
+    ctx.fillText("Die längste Seite des Dreiecks ist zu kurz – siehe rechts.", b / 2, h / 2 + fs(16)); ctx.restore();
+    return;
+  }
+  const g = AKT.geo, st = aktSchritt(), k = kamDaten();
+  boden(ctx, k, g);
+  const pr = g.V.map(p => proj(p, k)), sicht = g.F.map(f => vorne(f, k)), kegel = g.art === "kegel";
+  const flFarbe = (f, vorn) => {
+    if (f.art === "grund" && st.grund) return rgba("--c-e", vorn ? 0.45 : 0.4);
+    if (st.seite && g.F.indexOf(f) === g.seiteIdx) return rgba("--c-hb", vorn ? 0.38 : 0.3);
+    const l = 0.55 + 0.45 * Math.max(0, dot(f.n, LICHT)), c = kegel ? [205, 216, 230] : [222, 214, 196];
+    return `rgba(${Math.round(c[0] * l + 30)},${Math.round(c[1] * l + 30)},${Math.round(c[2] * l + 30)},${vorn ? 0.38 : 0.3})`;
+  };
+  const flaechen = vorn => {
+    if (kegel) { // Mantel in einem Pfad (keine Fugen)
+      ctx.beginPath();
+      g.F.forEach((f, i) => { if (f.art !== "mantel" || sicht[i] !== vorn) return; const q = f.idx.map(j => pr[j]);
+        ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[2].x, q[2].y); ctx.closePath(); });
+      ctx.fillStyle = vorn ? "rgba(190,205,225,.38)" : "rgba(190,205,225,.3)"; ctx.fill("nonzero");
+    }
+    g.F.forEach((f, i) => { if (sicht[i] !== vorn || (kegel && f.art === "mantel")) return;
+      ctx.fillStyle = flFarbe(f, vorn); poly(ctx, f.idx.map(j => pr[j])); ctx.fill(); });
+  };
+  // 1. hintere Flächen
+  flaechen(false);
+  // 2. verdeckte Kanten gestrichelt
+  for (const e of g.E) { if (e.art === "linie") continue;
+    if (!sicht[e.f[0]] && !sicht[e.f[1]]) linie(ctx, pr[e.i], pr[e.j], "#7a8594", 1.4, true); }
+  // 3. Speichen beim Sechseck
+  if (st.speichen) {
+    for (let i = 0; i < g.n; i++) {
+      const tri = [proj(g.M, k), pr[i], pr[(i + 1) % g.n]];
+      ctx.fillStyle = i % 2 ? "rgba(255,193,7,.18)" : "rgba(255,193,7,.34)"; poly(ctx, tri); ctx.fill();
+      linie(ctx, proj(g.M, k), pr[i], "#6b5a2a", 1.5, false);
+    }
+  }
+  // 4. gelbe Dreiecke (Füllung)
+  for (const id of st.tri) { const d = dreieck(g, id); ctx.fillStyle = rgba("--c-dreieck", 0.55); poly(ctx, d.pts.map(p => proj(p, k))); ctx.fill(); }
+  // 5. vordere Flächen
+  flaechen(true);
+  // 6. sichtbare Kanten
+  for (const e of g.E) {
+    const s1 = sicht[e.f[0]], s2 = sicht[e.f[1]];
+    if (e.art === "linie") { if (s1 !== s2) linie(ctx, pr[e.i], pr[e.j], "#2d3946", 2); continue; }
+    if (s1 || s2) linie(ctx, pr[e.i], pr[e.j], "#2d3946", 2);
+  }
+  // 7. farbige Strecken
+  const labs = [];
+  for (const key of Object.keys(st.lab)) {
+    const sg = strecke(g, key); if (!sg) continue;
+    const a = proj(sg[0], k), c = proj(sg[1], k), f = css(SEITE[key].farbe);
+    linie(ctx, a, c, f, 5, key === "d");
+    labs.push({ key, a, c, f });
+  }
+  // 8. rechte Winkel
+  for (const id of st.tri) rechterWinkel(ctx, dreieck(g, id).pts, k);
+  // 9. Punkte
+  const punkt = (p, txt, dx, dy) => { const q = proj(p, k); ctx.fillStyle = "#1b2430"; ctx.beginPath(); ctx.arc(q.x, q.y, 4.5, 0, 7); ctx.fill();
+    if (txt) beschriftung(ctx, txt, q.x + dx, q.y + dy, { hintergrund: false, groesse: 16 }); };
+  punkt(g.S, "S", 0, -fs(16));
+  if (st.tri.length || st.speichen || st.lab.h || st.lab.e || st.lab.a2) punkt(g.M, "M", -fs(14), fs(10));
+  // 10. Beschriftungen
+  const mitte = proj(st.tri.length ? schwer(dreieck(g, st.tri[0]).pts) : v3(0, g.o.h / 3, 0), k);
+  for (const L of labs) {
+    let text = etikett(L.key, st.lab[L.key]);
+    if (verdeckt && st.ergLab.has(L.key)) text = etikett(L.key, "= ?");
+    const mx = (L.a.x + L.c.x) / 2, my = (L.a.y + L.c.y) / 2;
+    let nx = -(L.c.y - L.a.y), ny = L.c.x - L.a.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    if (nx * (mx - mitte.x) + ny * (my - mitte.y) < 0) { nx = -nx; ny = -ny; }
+    const ab = fs(20);
+    const w = textBreite(ctx, text);
+    const x = mx + nx * (ab + Math.abs(nx) * w / 2), y = my + ny * ab;
+    beschriftung(ctx, text, x, y, { farbe: L.f, groesse: 15 });
+  }
+}
+function schwer(pts) { return mul(pts.reduce((q, p) => add(q, p), v3(0, 0, 0)), 1 / pts.length); }
+function rechterWinkel(ctx, pts, k) {
+  const [V, A, B] = pts, u = sub(A, V), w = sub(B, V);
+  const groesse = Math.min(laenge(u), laenge(w)) * 0.16;
+  const p1 = add(V, mul(norm(u), groesse)), p3 = add(V, mul(norm(w), groesse)), p2 = add(p1, mul(norm(w), groesse));
+  const q = [p1, p2, p3].map(p => proj(p, k)), m = proj(add(V, add(mul(norm(u), groesse * 0.5), mul(norm(w), groesse * 0.5))), k);
+  ctx.save(); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); const v0 = proj(V, k);
+  ctx.moveTo(v0.x, v0.y); q.forEach(p => ctx.lineTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#1b2430"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[2].x, q[2].y); ctx.stroke();
+  ctx.fillStyle = "#1b2430"; ctx.beginPath(); ctx.arc(m.x, m.y, 2.2, 0, 7); ctx.fill(); ctx.restore();
+}
+function boden(ctx, k, g) {
+  if (kam.pitch < 0.02) return;
+  const R = g.rmax, step = R < 6 ? 1 : R < 14 ? 2 : 5, w = Math.ceil((R * 1.35) / step) * step;
+  const ecke = [v3(-w, 0, -w), v3(w, 0, -w), v3(w, 0, w), v3(-w, 0, w)].map(p => proj(p, k));
+  ctx.save(); ctx.globalAlpha = Math.min(1, kam.pitch * 4);
+  ctx.fillStyle = "#f3eee4"; poly(ctx, ecke); ctx.fill();
+  ctx.strokeStyle = "#e2d9c8"; ctx.lineWidth = 1;
+  for (let x = -w; x <= w + 1e-9; x += step) { const a = proj(v3(x, 0, -w), k), c = proj(v3(x, 0, w), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  for (let z = -w; z <= w + 1e-9; z += step) { const a = proj(v3(-w, 0, z), k), c = proj(v3(w, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* ===================== Das Dreieck flach ===================== */
+const flach = leinwand($("flach"), () => zeichneFlach());
+function zeichneFlach() {
+  const { ctx, b, h } = flach; ctx.clearRect(0, 0, b, h);
+  const st = aktSchritt();
+  if (!AKT || AKT.fehler || !st) { $("formel").innerHTML = ""; return; }
+  const g = AKT.geo;
+  let id = null, quellSchritt = st;
+  for (let i = schritt; i >= 0; i--) if (AKT.schritte[i].flach) { id = AKT.schritte[i].flach; quellSchritt = AKT.schritte[i]; break; }
+  if (!id) {
+    beschriftung(ctx, "Hier erscheint gleich das Dreieck.", b / 2, h / 2, { hintergrund: false, fett: false, farbe: "#5a6675" });
+    $("formel").innerHTML = ""; return;
+  }
+  const d = dreieck(g, id);
+  // Seitenverhältnis begrenzen, damit das Dreieck sichtbar bleibt
+  let lS = d.lS, lW = d.lW, massstab = true;
+  const q = lS / lW;
+  if (!quadrate) { if (q > 4) { lW = lS / 4; massstab = false; } if (q < 0.25) { lS = lW / 4; massstab = false; } }
+  // Punkte (Einheiten): A = rechter Winkel unten links, B = rechts unten, C = oben
+  const A = { x: 0, y: 0 }, Bp = { x: lW, y: 0 }, C = { x: 0, y: lS };
+  const pts = [A, Bp, C];
+  // Quadrate über den Seiten (nach außen)
+  const qs = quadrate ? [
+    { key: d.waag, p: [A, Bp, { x: lW, y: -lW }, { x: 0, y: -lW }] },
+    { key: d.senk, p: [A, C, { x: -lS, y: lS }, { x: -lS, y: 0 }] },
+    { key: d.hyp, p: [Bp, { x: lW + lS, y: lW }, { x: lS, y: lS + lW }, C] },
+  ] : [];
+  const alle = pts.concat(...qs.map(o => o.p));
+  const xmin = Math.min(...alle.map(p => p.x)), xmax = Math.max(...alle.map(p => p.x));
+  const ymin = Math.min(...alle.map(p => p.y)), ymax = Math.max(...alle.map(p => p.y));
+  const rand = quadrate ? fs(12) : fs(46), sc = Math.min((b - 2 * rand) / (xmax - xmin), (h - 2 * rand) / (ymax - ymin));
+  const ox = (b - sc * (xmax - xmin)) / 2 - sc * xmin, oy = (h + sc * (ymax - ymin)) / 2 + sc * ymin;
+  const T = p => ({ x: ox + sc * p.x, y: oy - sc * p.y });
+  const text = key => {
+    const q = st.lab[key] != null ? st : quellSchritt;
+    if (verdeckt && q.ergLab.has(key)) return etikett(key, "= ?");
+    return q.lab[key] != null ? etikett(key, q.lab[key]) : etikett(key, "= ?");
+  };
+  for (const o of qs) {
+    ctx.fillStyle = rgba(SEITE[o.key].farbe, 0.13); ctx.strokeStyle = rgba(SEITE[o.key].farbe, 0.8); ctx.lineWidth = 1.5;
+    poly(ctx, o.p.map(T)); ctx.fill(); ctx.stroke();
+    const m = T({ x: o.p.reduce((s, p) => s + p.x, 0) / 4, y: o.p.reduce((s, p) => s + p.y, 0) / 4 });
+    const wert = !verdeckt && quellSchritt.quad[o.key] != null ? quellSchritt.quad[o.key] : (!verdeckt && st.quad[o.key] != null ? st.quad[o.key] : "?");
+    const nm = o.key === "hb" ? "h_b" : o.key === "a2" ? "(a/2)" : o.key === "b2" ? "(b/2)" : SEITE[o.key].name;
+    beschriftung(ctx, `${nm}² = ${wert}`, m.x, m.y, { farbe: css(SEITE[o.key].farbe), groesse: 14 });
+  }
+  ctx.fillStyle = rgba("--c-dreieck", 0.55); poly(ctx, pts.map(T)); ctx.fill();
+  const seite = (p, q2, key, aussen) => {
+    const a = T(p), c = T(q2); linie(ctx, a, c, css(SEITE[key].farbe), 5);
+    if (quadrate) return;
+    const t = text(key);
+    const w = textBreite(ctx, t);
+    let x = (a.x + c.x) / 2 + aussen.x * (fs(16) + Math.abs(aussen.x) * w / 2), y = (a.y + c.y) / 2 + aussen.y * fs(22);
+    x = Math.max(w / 2 + 4, Math.min(b - w / 2 - 4, x));
+    beschriftung(ctx, t, x, y, { farbe: css(SEITE[key].farbe), groesse: 15 });
+  };
+  const hl = Math.hypot(lW, lS);
+  seite(A, Bp, d.waag, { x: 0, y: 1 });
+  seite(A, C, d.senk, { x: -1, y: 0 });
+  seite(Bp, C, d.hyp, { x: lS / hl, y: -lW / hl });
+  // rechter Winkel
+  const r = Math.min(fs(18), sc * Math.min(lW, lS) * 0.3), a0 = T(A);
+  ctx.strokeStyle = "#1b2430"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a0.x + r, a0.y); ctx.lineTo(a0.x + r, a0.y - r); ctx.lineTo(a0.x, a0.y - r); ctx.stroke();
+  ctx.fillStyle = "#1b2430"; ctx.beginPath(); ctx.arc(a0.x + r / 2, a0.y - r / 2, 2.2, 0, 7); ctx.fill();
+  const pn = id === "basis" ? ["F", "M", "E"] : id === "seite" ? ["M", "K", "S"] : ["M", g.art === "kegel" ? "P" : "E", "S"];
+  if (!quadrate) {
+    beschriftung(ctx, pn[0], a0.x - fs(14), a0.y, { hintergrund: false, groesse: 14 });
+    const bb = T(Bp), cc = T(C);
+    beschriftung(ctx, pn[1], bb.x + fs(14), bb.y, { hintergrund: false, groesse: 14 });
+    beschriftung(ctx, pn[2], cc.x, cc.y - fs(14), { hintergrund: false, groesse: 14 });
+  }
+  if (!massstab) beschriftung(ctx, "nicht maßstabsgetreu", b - fs(80), h - fs(12), { hintergrund: false, fett: false, groesse: 12, farbe: "#5a6675" });
+  // Formel
+  const vv = key => key === "a2" ? `(${VAR.a2})` : key === "b2" ? `(${VAR.b2})` : key === "ma" ? VAR.a : VAR[key];
+  $("formel").innerHTML = `<span class="gross">${vv(d.hyp)}² = ${vv(d.senk)}² + ${vv(d.waag)}²</span>
+    <span class="klein">Die längste Seite ${vv(d.hyp)} liegt gegenüber vom rechten Winkel.</span>`;
+}
+
+/* ===================== Oberfläche ===================== */
+function oberflaeche() {
+  const t = AKT.t, st = aktSchritt();
+  const kn = { kegel: "Kegel", pyr: (AKT.t.a === AKT.t.b ? "Quadratische Pyramide" : "Rechteckpyramide"), sechs: "Sechseckpyramide" };
+  $("koerperTitel").textContent = AKT.art ? kn[AKT.art] : (t.typ || "").startsWith("kegel") ? "Kegel" : "Pyramide";
+  const quelle = t.id ? `Heft Aufgabe ${t.id} · ${quelleVon(t.id)}` : "Selbst ausprobieren";
+  $("aufgabeKopf").innerHTML = `<span class="quelle">${quelle}</span><b>${AKT.fehler ? "Diese Maße passen nicht zusammen." : AKT.text}</b>`;
+  const n = AKT.schritte ? AKT.schritte.length : 0;
+  $("nav").classList.toggle("versteckt", !n);
+  $("schrittNr").textContent = n ? `Schritt ${schritt + 1} von ${n}: ${st.titel}` : "";
+  $("btnZurueck").disabled = schritt <= 0; $("btnWeiter").disabled = schritt >= n - 1;
+  $("punkte").innerHTML = "";
+  for (let i = 0; i < n; i++) { const p = document.createElement("span"); p.className = i < schritt ? "fertig" : i === schritt ? "jetzt" : "";
+    p.title = `Schritt ${i + 1}: ${AKT.schritte[i].titel}`; p.onclick = () => geheZu(i); $("punkte").appendChild(p); }
+  if (AKT.fehler) {
+    $("schrittText").innerHTML = `<div class="falle" style="margin:0">${AKT.fehler}</div>`; $("rechnung").innerHTML = "";
+    $("rechnung").classList.add("versteckt");
+  } else {
+    $("schrittText").innerHTML = st.text + (st.falle ? `<div class="falle"><b>Achtung, Falle:</b> ${st.falle}</div>` : "");
+    let html = "";
+    for (let i = 0; i <= schritt; i++) for (const z of AKT.schritte[i].zeilen) html += `<div class="z${i === schritt ? " neu" : ""}">${z}</div>`;
+    $("rechnung").classList.remove("versteckt");
+    $("rechnung").innerHTML = html || `<div class="leer">Die Rechnung erscheint hier Schritt für Schritt.</div>`;
+  }
+  $("rechnung").classList.toggle("verdeckt", verdeckt);
+  $("btnLoesung").textContent = verdeckt ? "Ergebnisse: verdeckt" : "Ergebnisse: sichtbar";
+  $("btnLoesung").classList.toggle("aktiv", verdeckt);
+  $("hinweisVerdeckt").textContent = verdeckt ? "Die Ergebnisse sind verdeckt. Tippe auf ein Kästchen, um nur diese Zahl aufzudecken." : "";
+  document.querySelectorAll("#auswahl button").forEach(bt => bt.classList.toggle("aktiv", !freiModus && bt.dataset.id === aufgabeId));
+  $("btnFrei").classList.toggle("aktiv", freiModus);
+  zeichneFlach();
+}
+function quelleVon(id) {
+  let q = ""; for (const a of AUFGABEN) { if (a.gruppe) q = a.quelle.split("·")[1].trim(); if (a.id === id) return q; } return "";
+}
+function geheZu(i) {
+  if (!AKT.schritte) return;
+  schritt = Math.max(0, Math.min(AKT.schritte.length - 1, i));
+  if (folgen) kameraZu(AKT.schritte[schritt].ansicht);
+  oberflaeche();
+}
+$("btnWeiter").onclick = () => geheZu(schritt + 1);
+$("btnZurueck").onclick = () => geheZu(schritt - 1);
+$("btnAnfang").onclick = () => geheZu(0);
+$("btnEnde").onclick = () => geheZu(AKT.schritte ? AKT.schritte.length - 1 : 0);
+$("btnLoesung").onclick = () => { verdeckt = !verdeckt; oberflaeche(); };
+$("rechnung").addEventListener("click", ev => { const e = ev.target.closest(".erg"); if (e && verdeckt) e.classList.toggle("auf"); });
+$("btnQuadrate").onclick = () => { quadrate = !quadrate; $("btnQuadrate").textContent = `Quadrate: ${quadrate ? "an" : "aus"}`;
+  $("btnQuadrate").classList.toggle("aktiv", quadrate); $("flach").style.height = quadrate ? "400px" : ""; zeichneFlach(); };
+function drehenSetzen(w) { drehen = w; $("btnDrehen").textContent = `⟳ Drehen: ${w ? "an" : "aus"}`; $("btnDrehen").classList.toggle("aktiv", w); if (w) kam.ziel = null; }
+$("btnDrehen").onclick = () => drehenSetzen(!drehen);
+$("btnFolgen").onclick = () => { folgen = !folgen; $("btnFolgen").textContent = `Kamera folgt: ${folgen ? "an" : "aus"}`;
+  $("btnFolgen").classList.toggle("aktiv", folgen); if (folgen && aktSchritt()) kameraZu(aktSchritt().ansicht); };
+$("btnFolgen").classList.add("aktiv");
+
+// Ansichten
+[["schraeg", "Schräg von oben"], ["dreieck", "Genau aufs Dreieck"], ["oben", "Von oben"], ["vorn", "Von vorn"]].forEach(([n, txt]) => {
+  const bt = document.createElement("button"); bt.textContent = txt; bt.onclick = () => kameraZu(n); $("ansichten").appendChild(bt); });
+const btZ1 = document.createElement("button"); btZ1.textContent = "−"; btZ1.title = "kleiner"; btZ1.onclick = () => { kam.zoom = Math.max(0.4, kam.zoom / 1.2); };
+const btZ2 = document.createElement("button"); btZ2.textContent = "+"; btZ2.title = "größer"; btZ2.onclick = () => { kam.zoom = Math.min(4, kam.zoom * 1.2); };
+$("ansichten").append(btZ1, btZ2);
+
+// Aufgabenauswahl
+(function () {
+  let box = null;
+  for (const a of AUFGABEN) {
+    if (a.gruppe) { const d = document.createElement("div"); d.className = "gruppe";
+      d.innerHTML = `<b>${a.gruppe} <span class="quelle">(${a.quelle})</span></b><div class="zeile"></div>`;
+      $("auswahl").appendChild(d); box = d.querySelector(".zeile"); continue; }
+    const bt = document.createElement("button"); bt.innerHTML = a.knopf; bt.dataset.id = a.id;
+    bt.onclick = () => { freiModus = false; aufgabeId = a.id; $("freiBox").classList.add("versteckt"); ladeAufgabe(a); };
+    box.appendChild(bt);
+  }
+})();
+
+/* ===================== Selbst ausprobieren ===================== */
+const FK = { kegel: "Kegel", quadrat: "Quadratische Pyramide", rechteck: "Rechteckpyramide", sechs: "Sechseckpyramide" };
+const FG = { kegel: { h: "Höhe h", r: "Radius r", s: "Mantellinie s" }, quadrat: { h: "Höhe h", s: "Seitenkante s" },
+             rechteck: { h: "Höhe h", s: "Seitenkante s" }, sechs: { h: "Höhe h", a: "Grundkante a", s: "Seitenkante s" } };
+const RB = { r: ["Radius r", 1, 15], s: ["s (schräg)", 1, 30], h: ["Höhe h", 1, 30], a: ["Grundkante a", 1, 15], b: ["Grundkante b", 1, 15] };
+function freiGegeben() {
+  const k = FREI.koerper, g = FREI.gesucht;
+  if (k === "kegel") return g === "h" ? ["r", "s"] : g === "r" ? ["h", "s"] : ["r", "h"];
+  if (k === "quadrat") return g === "h" ? ["a", "s"] : ["a", "h"];
+  if (k === "rechteck") return g === "h" ? ["a", "b", "s"] : ["a", "b", "h"];
+  return g === "h" ? ["a", "s"] : g === "a" ? ["h", "s"] : ["a", "h"];
+}
+function freiAufgabe() {
+  const k = FREI.koerper, g = FREI.gesucht, F = FREI, t = { u: "cm" };
+  if (k === "kegel") Object.assign(t, g === "h" ? { typ: "kegel_h", r: F.r, s: F.s } : g === "r" ? { typ: "kegel_r", h: F.h, s: F.s } : { typ: "kegel_s", r: F.r, h: F.h });
+  else if (k === "sechs") Object.assign(t, g === "h" ? { typ: "sechs_h", a: F.a, s: F.s } : g === "a" ? { typ: "sechs_a", h: F.h, s: F.s } : { typ: "sechs_s", a: F.a, h: F.h });
+  else { const b = k === "quadrat" ? F.a : F.b; Object.assign(t, g === "h" ? { typ: "pyr_h", a: F.a, b, s: F.s } : { typ: "pyr_s", a: F.a, b, h: F.h }); }
+  return t;
+}
+function freiOberflaeche() {
+  $("freiKoerper").innerHTML = ""; $("freiGesucht").innerHTML = ""; $("freiRegler").innerHTML = "";
+  for (const [k, n] of Object.entries(FK)) { const bt = document.createElement("button"); bt.textContent = n; bt.classList.toggle("aktiv", FREI.koerper === k);
+    bt.onclick = () => { FREI.koerper = k; if (!FG[k][FREI.gesucht]) FREI.gesucht = "h"; freiOberflaeche(); freiLaden(false); }; $("freiKoerper").appendChild(bt); }
+  for (const [g, n] of Object.entries(FG[FREI.koerper])) { const bt = document.createElement("button"); bt.textContent = n; bt.classList.toggle("aktiv", FREI.gesucht === g);
+    bt.onclick = () => { FREI.gesucht = g; freiOberflaeche(); freiLaden(false); }; $("freiGesucht").appendChild(bt); }
+  for (const key of freiGegeben()) {
+    const [name, min, max] = RB[key];
+    const lab = document.createElement("label");
+    lab.innerHTML = `${name} <span class="wert" id="w_${key}">${zt(FREI[key])} cm</span>`;
+    const inp = document.createElement("input"); inp.type = "range"; inp.min = min; inp.max = max; inp.step = 0.1; inp.value = FREI[key];
+    inp.oninput = () => { FREI[key] = Math.round(parseFloat(inp.value) * 10) / 10; $("w_" + key).textContent = zt(FREI[key]) + " cm"; freiLaden(true); };
+    lab.appendChild(inp); $("freiRegler").appendChild(lab);
+  }
+}
+function freiLaden(behalte) { freiModus = true; ladeAufgabe(freiAufgabe(), behalte); }
+$("btnFrei").onclick = () => { $("freiBox").classList.remove("versteckt"); freiOberflaeche(); freiLaden(false); };
+$("btnZufall").onclick = () => {
+  const zz = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 2) / 2;   // auf halbe cm
+  FREI.r = zz(2, 8); FREI.a = zz(3, 10); FREI.b = zz(3, 10); FREI.h = zz(4, 15);
+  // längste Seite passend wählen, damit der Körper immer existiert
+  const kurz = FREI.koerper === "kegel" ? (FREI.gesucht === "h" ? FREI.r : FREI.h)
+             : FREI.koerper === "sechs" ? (FREI.gesucht === "h" ? FREI.a : FREI.h)
+             : Math.hypot(FREI.a / 2, (FREI.koerper === "quadrat" ? FREI.a : FREI.b) / 2);
+  FREI.s = Math.min(30, Math.ceil(kurz) + zz(2, 9));
+  freiOberflaeche(); freiLaden(true);
+};
+
+/* ===================== Bedienung 3D ===================== */
+(function () {
+  const c = $("szene"), zeiger = new Map(); let pinch = null;
+  c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.classList.add("zieht");
+    kam.ziel = null; if (drehen) drehenSetzen(false);
+    if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: kam.zoom }; } });
+  c.addEventListener("pointermove", e => {
+    if (!zeiger.has(e.pointerId)) return; const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zeiger.size === 2 && pinch) { const [a, b] = [...zeiger.values()]; kam.zoom = Math.max(0.4, Math.min(4, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); return; }
+    kam.yaw += (e.clientX - alt.x) * 0.008; kam.pitch = Math.max(-0.3, Math.min(1.52, kam.pitch + (e.clientY - alt.y) * 0.008));
+  });
+  const ende = e => { zeiger.delete(e.pointerId); if (zeiger.size < 2) pinch = null; if (!zeiger.size) c.classList.remove("zieht"); };
+  c.addEventListener("pointerup", ende); c.addEventListener("pointercancel", ende);
+  c.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = Math.max(0.4, Math.min(4, kam.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); }, { passive: false });
+})();
+function beamer() { document.body.classList.toggle("gross"); $("btnGross").classList.toggle("aktiv", gross()); zeichneFlach(); }
+$("btnGross").onclick = beamer;
+function vollbild() { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+$("btnVoll").onclick = vollbild;
+$("btnPNG").onclick = () => speichern(`pythagoras_${AKT.t.id || "eigen"}.png`, $("szene").toDataURL("image/png"));
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (e.key === "ArrowRight") { geheZu(schritt + 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { geheZu(schritt - 1); e.preventDefault(); }
+  else if (e.key === " ") { drehenSetzen(!drehen); e.preventDefault(); }
+  else if (k === "l") $("btnLoesung").click();
+  else if (k === "r") { kam.zoom = 1; kameraZu(aktSchritt() ? aktSchritt().ansicht : "schraeg"); }
+  else if (k === "g") beamer();
+  else if (k === "f") vollbild();
+});
+
+$("infoText").innerHTML = `
+  <p>Bei Pyramide und Kegel braucht man für das Volumen <i>V</i> = ⅓ · <i>G</i> · <i>h</i> die <b>Höhe h</b>.
+  Oft ist aber nur eine <b>schräge</b> Länge gegeben: die Seitenkante bzw. Mantellinie <i>s</i> oder die Seitenhöhe.
+  Dann hilft der <b>Satz des Pythagoras</b> – denn im Körper steckt ein <b>rechtwinkliges Dreieck</b> (gelb).</p>
+  <ul>
+    <li><b>Kegel:</b> Höhe <i>h</i>, Radius <i>r</i> und Mantellinie <i>s</i>: &nbsp; <i>s</i>² = <i>h</i>² + <i>r</i>².</li>
+    <li><b>Quadrat- und Rechteckpyramide:</b> zwei Dreiecke nacheinander. Erst unten in der Grundfläche
+      <i>e</i>² = (<i>a</i>/2)² + (<i>b</i>/2)² (Mitte bis Ecke), dann innen <i>s</i>² = <i>h</i>² + <i>e</i>².</li>
+    <li><b>Mit Seitenhöhe h<sub>b</sub>:</b> <i>h</i><sub>b</sub>² = <i>h</i>² + (<i>a</i>/2)².</li>
+    <li><b>Sechseckpyramide:</b> Mitte bis Ecke ist genau <i>a</i>, also <i>s</i>² = <i>h</i>² + <i>a</i>².</li>
+  </ul>
+  <p>Die Aufgaben haben dieselben Zahlen wie im Lernheft „Volumen von Pyramide und Kegel“ (Buch S. 49, Nr. 4–7).
+  Gerundet wird wie im Heft: Zwischenergebnisse auf 2 Nachkommastellen, das Volumen auf 1 Nachkommastelle.</p>
+  <p class="klein">Bedienung: Mit „weiter ▶“ wird die Rechnung Zeile für Zeile aufgebaut; die Kamera dreht sich dabei passend
+  (abschaltbar mit „Kamera folgt“). „Ergebnisse: verdeckt“ versteckt alle Zahlen hinter Kästchen – zum Selbstrechnen;
+  ein Tipp auf ein Kästchen deckt es auf. „Quadrate“ zeigt die Quadrate über den Dreiecksseiten.
+  Unter „Selbst ausprobieren“ kannst du eigene Maße einstellen.</p>`;
+
+/* ===================== Start ===================== */
+function bild() {
+  if (drehen) kam.yaw -= 0.004;
+  if (kam.ziel) {
+    let d = kam.ziel.yaw - kam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    kam.yaw += d * 0.12; kam.pitch += (kam.ziel.pitch - kam.pitch) * 0.12;
+    if (Math.abs(d) < 0.002 && Math.abs(kam.ziel.pitch - kam.pitch) < 0.002) { kam.yaw = kam.ziel.yaw; kam.pitch = kam.ziel.pitch; kam.ziel = null; }
+  }
+  zeichne(); requestAnimationFrame(bild);
+}
+ladeAufgabe(AUFGABEN[1]);
+requestAnimationFrame(bild);
+</script>
+</body>
+</html>
