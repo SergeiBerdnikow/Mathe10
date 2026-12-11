@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufgabe 9 – Oberfläche des Kegels in 3D</title>
+<!--
+  Buch S. 49, Nr. 9: Kegel in 3D (drehbar), Mantel abrollen (Netz), rechtwinkliges Dreieck aus h, r und s
+  im Kegel einblenden und flach daneben zeigen. Nur Bilder, keine Rechnung (die macht die Lehrkraft vorne).
+  Eine Datei, offline, keine externen Einbindungen. Dezimalpunkt statt Komma.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-g: #c62828;  --c-m: #2e7d32;  --c-s: #1565c0;  --c-h: #7b1fa2;  --c-r: #263238;
+    --c-dreieck: #f9a825;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift); font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .8em; padding: .5em 1em; background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  main { display: grid; gap: .8em; padding: .8em; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene steuerung" "info info"; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "szene" "steuerung" "info"; } }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: .6em 0 .35em; color: var(--text2); font-weight: 600; }
+  .karte h2:first-child { margin-top: 0; }
+  #szeneKarte { grid-area: szene; } #steuerKarte { grid-area: steuerung; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 64vh; min-height: 330px; cursor: grab; border-radius: 8px; background: linear-gradient(#fbfcfe, #eef2f7); }
+  #szene.zieht { cursor: grabbing; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em;
+           border-radius: 8px; border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  #faelle button { font-weight: 600; }
+  #faelle button span { display: block; font-weight: 400; font-size: .85em; color: var(--text2); }
+  #aufBox { display: flex; align-items: center; gap: .6em; margin: .5em 0 .2em; flex-wrap: wrap; }
+  #aufBox input { flex: 1 1 10em; }
+  #aufWert { min-width: 3.5em; font-variant-numeric: tabular-nums; text-align: right; }
+  #btnAuf { min-width: 10em; }
+  .strecken button { display: inline-flex; align-items: center; gap: .4em; }
+  .punkt { width: 1em; height: 1em; border-radius: 50%; flex: none; display: inline-block; }
+  #gegeben { padding: .5em .8em; border-radius: 8px; background: #eef4fb; border-left: 6px solid var(--akzent); font-size: 1.05em; }
+  #gegeben .ges { background: #fff3b0; border: 2px solid #f9a825; border-radius: 5px; padding: 0 .3em; font-weight: 700; }
+  #dreieckBox { margin-top: .5em; border: 2px solid var(--c-dreieck); border-radius: 8px; padding: .4em .6em; background: #fffdf3; }
+  #dreieckBox svg { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; }
+  #dreieckText { margin-top: .3em; }
+  #schritte { display: none; margin-bottom: .6em; padding: .6em .8em; border-left: 5px solid var(--akzent); background: #eef4fb; border-radius: 6px; }
+  #schritte.an { display: block; }
+  #schrittText { font-size: 1.1em; margin: .2em 0 .3em; }
+  .falle { margin-top: .5em; padding: .45em .7em; background: #fdecea; border-radius: 6px; border-left: 6px solid #c62828; }
+  .klein { color: var(--text2); font-size: .85em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em; font-size: .85em; background: var(--flaeche); }
+  details summary { cursor: pointer; font-weight: 600; }
+  .versteckt { display: none !important; }
+  .hF { color: var(--c-h); font-weight: 700; } .sF { color: var(--c-s); font-weight: 700; } .rF { color: var(--c-r); font-weight: 700; }
+  .gF { color: var(--c-g); font-weight: 700; } .mF { color: var(--c-m); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aufgabe 9 (Buch S. 49): Oberfläche des Kegels – wo ist was?</h1>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+<main>
+  <section class="karte" id="szeneKarte">
+    <div class="zeile" id="faelle"></div>
+    <div class="zeile" style="justify-content:flex-end; margin:.4em 0 .3em">
+      <button id="btnDrehen">⟳ Drehen: an</button>
+      <button id="btnDurch" title="Kegel durchsichtig machen (D)">Durchsichtig: aus</button>
+    </div>
+    <canvas id="szene" aria-label="Kegel in 3D"></canvas>
+    <div id="aufBox">
+      <button id="btnAuf" class="haupt" title="Mantel abrollen / aufrollen (Leertaste)">▶ Mantel abrollen</button>
+      <input type="range" id="aufRegler" min="0" max="1" step="0.01" value="0" aria-label="Abrollen">
+      <span id="aufWert">0 %</span>
+    </div>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger.</p>
+  </section>
+
+  <section class="karte" id="steuerKarte">
+    <div id="schritte">
+      <div class="zeile" style="justify-content:space-between">
+        <b id="schrittNr"></b>
+        <span class="zeile"><button id="btnZurueck">◀ zurück</button><button id="btnWeiter" class="haupt">weiter ▶</button>
+          <button id="btnSchrittEnde" title="Schritt-für-Schritt beenden">✕</button></span>
+      </div>
+      <div id="schrittText"></div>
+    </div>
+    <div id="gegeben"></div>
+    <h2>Einblenden:</h2>
+    <div class="zeile strecken" id="strecken"></div>
+    <h2>Rechtwinkliges Dreieck:</h2>
+    <div class="zeile">
+      <button id="btnDreieck">△ Dreieck im Kegel zeigen</button>
+      <button id="btnWerte" title="Gesuchte Größe als Zahl zeigen">Gesuchte Größe: ?</button>
+    </div>
+    <div id="dreieckBox"></div>
+    <h2>Ansicht:</h2>
+    <div class="zeile" id="ansichten"></div>
+    <div class="zeile" style="margin-top:.6em">
+      <button id="btnSchritt" class="haupt">Schritt für Schritt besprechen</button>
+      <button id="btnPNG">Bild speichern (PNG)</button>
+    </div>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <p>Die drei Kegel aus Aufgabe 9 (Buch S. 49) und vorab ein Beispiel wie 9a (<i>r</i> = 5 cm, <i>s</i> = 13 cm). Man sieht den Kegel in 3D, kann den Mantel zum Kreisausschnitt abrollen
+      (<span class="gF">Grundfläche G</span> rot, <span class="mF">Mantel M</span> grün, Bogen <i>b</i> = Umfang <i>u</i>) und das
+      <b>rechtwinklige Dreieck</b> aus <span class="hF">Höhe h</span>, <span class="rF">Radius r</span> und <span class="sF">Mantellinie s</span>
+      einblenden. Die gesuchte Größe steht mit „?“ da; die Rechnung macht ihr selbst.</p>
+      <p>Für die Oberfläche gilt <b><i>O</i> = <i>G</i> + <i>M</i> = π · <i>r</i>² + π · <i>r</i> · <i>s</i></b>. Für den Mantel braucht man <i>s</i>, nicht <i>h</i>.</p>
+    </details>
+    <p class="klein">Tastatur: <kbd>Leertaste</kbd> abrollen/aufrollen · <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> drehen ·
+      <kbd>D</kbd> durchsichtig · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fs = px => Math.round(px * (document.body.classList.contains("gross") ? 1.3 : 1));
+function fmt(x, stellen = 2, einheit = "") {           // Dezimalpunkt
+  if (!isFinite(x)) return "–";
+  let s = Math.abs(x).toFixed(stellen); let [ganz, rest] = s.split(".");
+  if (ganz.length >= 5) ganz = ganz.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  s = (x < 0 && Number(s) !== 0 ? "−" : "") + ganz + (rest ? "." + rest : "");
+  return einheit ? s + " " + einheit : s;
+}
+function zahl(x, n = 2) { let s = fmt(x, n); if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, ""); return s; }
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false); new ResizeObserver(() => anpassen()).observe(canvas); return obj;
+}
+/** Beschriftung; gesucht = gelber Kasten */
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center", gesucht = false, hintergrund = true } = {}) {
+  ctx.save(); const g = fs(groesse);
+  ctx.font = `700 ${g}px ${css("--schrift")}`; const w = ctx.measureText(text).width, pad = 4;
+  const x0 = ausrichtung === "center" ? x - w / 2 : ausrichtung === "right" ? x - w : x;
+  if (hintergrund) {
+    ctx.fillStyle = gesucht ? "#fff3b0" : "rgba(255,255,255,.92)"; ctx.strokeStyle = gesucht ? "#f9a825" : farbe; ctx.lineWidth = gesucht ? 2.5 : 1.2;
+    ctx.beginPath(); const rx = x0 - pad - 2, ry = y - g * 0.62 - pad, rw = w + 2 * pad + 4, rh = g * 1.24 + 2 * pad;
+    ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 5) : ctx.rect(rx, ry, rw, rh); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = farbe; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(text, x0, y); ctx.restore();
+}
+function speichern(name, inhalt) { const a = document.createElement("a"); a.href = inhalt; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const glatt = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const klemme = (x, a, b) => Math.max(a, Math.min(b, x));
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const kreuz = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+const lerp3 = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+const OBEN = v3(0, 1, 0);
+
+/* ===================== Aufgabe 9 ===================== */
+// gegeben: welche Größen im Buch stehen; gesucht: die fehlende Strecke (Pythagoras)
+const FAELLE = [
+  { id: "bsp", r: 5, s: 13, gegeben: ["r", "s"], gesucht: null, text: "r = 5 cm; s = 13 cm" },
+  { id: "a", r: 15, s: 15, gegeben: ["r", "s"], gesucht: null, text: "r = 15 cm; s = 15 cm" },
+  { id: "b", r: 15, s: Math.sqrt(450), gegeben: ["r", "h"], gesucht: "s", text: "r = 15 cm; h = 15 cm" },
+  { id: "c", r: Math.sqrt(216), s: 21, gegeben: ["h", "s"], gesucht: "r", text: "h = 15 cm; s = 21 cm" },
+];
+let F = FAELLE[0];
+const fallName = f => f.id === "bsp" ? "Beispiel" : `9${f.id})`;
+const fallTitel = f => f.id === "bsp" ? "Beispiel (wie 9a)" : `Aufgabe 9${f.id})`;
+const P = { auf: 0, zielAuf: null };
+const zeige = { r: true, h: true, s: true, u: false };
+let dreieck = false, werteZeigen = false, durchsichtig = false, drehen = true;
+const kam = { yaw: -0.35, pitch: 0.32, zoom: 1, ziel: null };
+const hoehe = () => Math.sqrt(Math.max(0, F.s * F.s - F.r * F.r));
+const NAMEN = { r: "r", h: "h", s: "s" };
+/** Text einer Strecke: gegeben -> Wert, gesucht -> "?" (oder Wert, wenn aufgedeckt) */
+function streckenText(name) {
+  const w = name === "r" ? F.r : name === "s" ? F.s : hoehe();
+  if (F.gesucht === name) return werteZeigen ? `${name} ≈ ${zahl(w)} cm` : `${name} = ?`;
+  if (F.gegeben.includes(name)) return `${name} = ${zahl(w)} cm`;
+  return w < 0.01 ? `${name} = 0` : name;   // nicht gegeben, nicht nötig (9a: h = 0)
+}
+
+/* ===================== Geometrie (wie Oberflächen-Animation) ===================== */
+const U1 = 0.3, NK = 90;
+function kegelZustand(u) {
+  const { r, s } = F;
+  if (u <= U1) { const w = glatt(u / U1); return { rt: r, cx: 2 * r * w, hoch: 0.35 * r * Math.sin(Math.PI * w), beta: Math.PI }; }
+  const w = glatt((u - U1) / (1 - U1)), rt = r + (s - r) * w;
+  return { rt, cx: r + rt, hoch: 0, beta: Math.PI * r / rt };
+}
+function kegelBauen(u) {
+  const { r, s } = F, Z = kegelZustand(u), ht = Math.sqrt(Math.max(0, s * s - Z.rt * Z.rt));
+  const flaechen = [], kreis = [];
+  for (let i = 0; i < NK; i++) { const t = 2 * Math.PI * i / NK; kreis.push(v3(r * Math.cos(t), 0, r * Math.sin(t))); }
+  flaechen.push({ art: "G", pts: kreis, n: v3(0, -1, 0) });
+  const spitze = v3(Z.cx, ht + Z.hoch, 0);
+  // Schnitt hinten (+z-Seite gedreht), damit das Dreieck vorne (Richtung +x … ) frei bleibt
+  const rand = σ => { const f = Math.PI + σ * Z.beta; return v3(Z.cx + Z.rt * Math.cos(f), Z.hoch, Z.rt * Math.sin(f)); };
+  const randPunkte = []; for (let i = 0; i <= NK; i++) randPunkte.push(rand(-1 + 2 * i / NK));
+  for (let i = 0; i < NK; i++) {
+    const a = randPunkte[i], b = randPunkte[i + 1];
+    flaechen.push({ art: "M", pts: [spitze, a, b], n: norm(kreuz(sub(b, spitze), sub(a, spitze))) });
+  }
+  return { flaechen, spitze, randPunkte, rand, Z, ht };
+}
+
+/* ===================== Kamera ===================== */
+const szene = leinwand($("szene"), () => einpassen());
+let S1 = 30, pivot0 = v3(0, 0, 0), pivot1 = v3(0, 0, 0), D = 80;
+function huelle(u) {
+  const K = kegelBauen(u); let mn = v3(Infinity, Infinity, Infinity), mx = v3(-Infinity, -Infinity, -Infinity);
+  for (const f of K.flaechen) for (const p of f.pts) { mn = v3(Math.min(mn.x, p.x), Math.min(mn.y, p.y), Math.min(mn.z, p.z)); mx = v3(Math.max(mx.x, p.x), Math.max(mx.y, p.y), Math.max(mx.z, p.z)); }
+  const c = mul(add(mn, mx), 0.5); let R = 0; for (const f of K.flaechen) for (const p of f.pts) R = Math.max(R, laenge(sub(p, c)));
+  return { c, R };
+}
+let S0 = 30;
+function einpassen() {
+  const h0 = huelle(0), h1 = huelle(1); pivot0 = h0.c; pivot1 = h1.c;
+  const R = Math.max(h0.R, h1.R) * 1.12; D = 7 * R;
+  const platz = Math.min(szene.b, szene.h * 1.25) / 2;
+  S0 = platz / (h0.R * 1.25); S1 = Math.min(szene.b, szene.h) / 2 / (h1.R * 1.15);
+}
+function kamDaten() {
+  const cy = Math.cos(kam.yaw), sy = Math.sin(kam.yaw), cp = Math.cos(kam.pitch), sp = Math.sin(kam.pitch);
+  const t = glatt(klemme(P.auf / U1, 0, 1));          // beim Abheben auf das ganze Netz umschalten
+  return { cy, sy, cp, sp, pivot: lerp3(pivot0, pivot1, t), S: S0 + (S1 - S0) * t };
+}
+function drehe(p, k) { const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z; return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1); }
+function proj(p, k) { const q = drehe(sub(p, k.pivot), k), f = D / (D - q.z), s = k.S * kam.zoom; return { x: szene.b / 2 + s * f * q.x, y: szene.h * 0.52 - s * f * q.y, z: q.z }; }
+function zurKamera(n, p, k) { const nk = drehe(n, k), pk = drehe(sub(p, k.pivot), k); return dot(nk, v3(-pk.x, -pk.y, D - pk.z)) > 0; }
+
+/* ===================== Zeichnen ===================== */
+const LICHT = norm(v3(-0.45, 0.85, 0.6));
+function flaechenFarbe(f, vorn, alpha) {
+  const basis = f.art === "G" ? [236, 128, 120] : [150, 205, 120], l = 0.72 + 0.28 * Math.abs(dot(f.n, LICHT)) - (vorn ? 0 : 0.12);
+  return `rgba(${Math.round(basis[0] * l)},${Math.round(basis[1] * l)},${Math.round(basis[2] * l)},${alpha})`;
+}
+function linie(ctx, a, c, farbe, breite, gestrichelt) {
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round"; if (gestrichelt) ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore();
+}
+function punkt(ctx, p, farbe, r = 4) { ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); }
+function rechterWinkel(ctx, k, P0, d1, d2, gr, farbe) {
+  const a = proj(add(P0, mul(d1, gr)), k), c = proj(add(add(P0, mul(d1, gr)), mul(d2, gr)), k), e = proj(add(P0, mul(d2, gr)), k);
+  const m = proj(add(P0, add(mul(d1, gr / 2), mul(d2, gr / 2))), k);
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+  ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(m.x, m.y, 2.6, 0, 7); ctx.fill(); ctx.restore();
+}
+/** Beschriftung neben der Strecke a–c, weg vom Punkt „weg“ */
+function textAnStrecke(ctx, a, c, text, farbe, weg, opt = {}) {
+  const t = opt.t ?? 0.5, m = { x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t };
+  let nx = -(c.y - a.y), ny = c.x - a.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+  if (weg && (nx * (m.x - weg.x) + ny * (m.y - weg.y)) < 0) { nx = -nx; ny = -ny; }
+  const ab = fs(opt.abstand ?? 26);
+  beschriftung(ctx, text, m.x + nx * ab * 1.5, m.y + ny * ab, { farbe, gesucht: opt.gesucht });
+}
+function tisch(ctx, k) {
+  if (kam.pitch < 0.03) return;
+  const h1 = huelle(1), c = h1.c, R = Math.ceil(h1.R + 2), x0 = Math.floor(c.x - R), x1 = Math.ceil(c.x + R), z0 = Math.floor(c.z - R), z1 = Math.ceil(c.z + R);
+  const st = Math.max(1, Math.round(R / 12));
+  const P4 = [v3(x0, 0, z0), v3(x1, 0, z0), v3(x1, 0, z1), v3(x0, 0, z1)].map(p => proj(p, k));
+  ctx.save(); ctx.globalAlpha = Math.min(1, kam.pitch * 4); ctx.fillStyle = "#f3eee4"; ctx.beginPath();
+  P4.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#e2d9c8"; ctx.lineWidth = 1;
+  for (let x = x0; x <= x1; x += st) { const a = proj(v3(x, 0, z0), k), b = proj(v3(x, 0, z1), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let z = z0; z <= z1; z += st) { const a = proj(v3(x0, 0, z), k), b = proj(v3(x1, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.restore();
+}
+function zeichne() {
+  const { ctx, b, h } = szene, k = kamDaten();
+  ctx.clearRect(0, 0, b, h);
+  const K = kegelBauen(P.auf), zu = 1 - klemme(P.auf / 0.12, 0, 1);
+  tisch(ctx, k);
+  const dreieckSichtbar = dreieck && F.gesucht && zu > 0.02 && hoehe() > 0.01;
+  const alpha = durchsichtig || dreieckSichtbar ? 0.4 : 1;
+  const liste = K.flaechen.map(f => { const sp = mul(f.pts.reduce((q, p) => add(q, p), v3(0, 0, 0)), 1 / f.pts.length);
+    return { f, vorn: zurKamera(f.n, sp, k), z: proj(sp, k).z, pr: f.pts.map(p => proj(p, k)) }; });
+  liste.sort((a, c) => (a.vorn - c.vorn) || (a.z - c.z));
+  for (const e of liste) {
+    ctx.beginPath(); e.pr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+    const fa = flaechenFarbe(e.f, e.vorn, alpha); ctx.fillStyle = fa; ctx.fill();
+    if (e.f.art === "M") { if (alpha === 1) { ctx.strokeStyle = fa; ctx.lineWidth = 1; ctx.stroke(); } }
+    else { ctx.strokeStyle = "rgba(120,20,20,.9)"; ctx.lineWidth = 1.6; ctx.stroke(); }
+  }
+  extras(ctx, k, K, zu, dreieckSichtbar);
+}
+function extras(ctx, k, K, zu, dreieckSichtbar) {
+  const Z = K.Z, rot = css("--c-g"), M0 = v3(0, 0, 0), gM = proj(M0, k);
+  const ht = hoehe();
+  // Mittelpunkt der Mantel-Grundkante (beim stehenden Kegel = Mittelpunkt M)
+  const F0 = v3(Z.cx, Z.hoch, 0), Fp = proj(F0, k), Sp = proj(K.spitze, k);
+  // feste Richtung für r und das Dreieck: nach vorne-links (zeigt zum Betrachter, Schnitt liegt hinten rechts)
+  const dir = v3(1, 0, 0);
+  const R0 = add(F0, mul(dir, F.r)), Rp = proj(R0, k);
+  // Umfang / Bogen
+  if (zeige.u) {
+    const kr = K.flaechen[0].pts.map(p => proj(p, k));
+    ctx.save(); ctx.strokeStyle = rot; ctx.lineWidth = 4; ctx.beginPath(); kr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
+    const bg = K.randPunkte.map(p => proj(p, k)); ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); bg.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.restore();
+    if (P.auf > 0.05) {
+      let pu = proj(v3(0, 0, F.r), k); const pv = proj(v3(0, 0, -F.r), k); if (pv.y > pu.y) pu = pv;
+      beschriftung(ctx, "Umfang u", pu.x, pu.y + fs(20), { farbe: rot, groesse: 14 });
+      if (P.auf > U1) { const pb = proj(K.rand(0.55), k), dx = pb.x - Sp.x, dy = pb.y - Sp.y, l = Math.hypot(dx, dy) || 1;
+        beschriftung(ctx, "Bogen b = u", pb.x + dx / l * fs(36), pb.y + dy / l * fs(20), { farbe: rot, groesse: 14 }); }
+    }
+  }
+  // rechtwinkliges Dreieck im Kegel
+  if (dreieckSichtbar) {
+    ctx.save(); ctx.globalAlpha = zu;
+    ctx.beginPath(); ctx.moveTo(Fp.x, Fp.y); ctx.lineTo(Rp.x, Rp.y); ctx.lineTo(Sp.x, Sp.y); ctx.closePath();
+    ctx.fillStyle = "rgba(249,168,37,.55)"; ctx.fill(); ctx.strokeStyle = "#c17900"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+  }
+  // Radius r
+  if (zeige.r && (zu > 0.02 || P.auf > U1 * 0.9)) {
+    const istFlach = P.auf > U1 * 0.9;
+    const Rk = istFlach ? proj(mul(norm(v3(-0.6, 0, 0.8)), F.r), k) : Rp, Mk = istFlach ? gM : Fp;
+    linie(ctx, Mk, Rk, css("--c-r"), 4); punkt(ctx, Mk, css("--c-r"), 4);
+    textAnStrecke(ctx, Mk, Rk, streckenText("r"), css("--c-r"), istFlach ? null : Sp, { gesucht: F.gesucht === "r", abstand: 20 });
+  }
+  // Höhe h (nur beim stehenden Kegel)
+  if (zeige.h && zu > 0.02 && ht > 0.01) {
+    ctx.save(); ctx.globalAlpha = zu;
+    linie(ctx, Fp, Sp, css("--c-h"), 4.5, true); punkt(ctx, Fp, css("--c-h"));
+    rechterWinkel(ctx, k, F0, dir, OBEN, Math.min(F.r, ht) * 0.14, css("--c-h"));
+    textAnStrecke(ctx, Fp, Sp, streckenText("h"), css("--c-h"), Rp, { gesucht: F.gesucht === "h", t: 0.45 });
+    ctx.restore();
+  }
+  // Mantellinie s
+  if (zeige.s) {
+    if (zu > 0.02 && ht > 0.01) {        // am stehenden Kegel: vom Rand zur Spitze (Hypotenuse des Dreiecks)
+      ctx.save(); ctx.globalAlpha = zu; linie(ctx, Rp, Sp, css("--c-s"), 5); ctx.restore();
+      textAnStrecke(ctx, Rp, Sp, streckenText("s"), css("--c-s"), Fp, { gesucht: F.gesucht === "s", t: 0.55 });
+    } else if (zu > 0.02) {             // 9a: flacher Kegel, s liegt flach auf dem Tisch
+      const q = proj(mul(norm(v3(-0.5, 0, 0.866)), F.s), k);
+      ctx.save(); ctx.globalAlpha = zu; linie(ctx, Sp, q, css("--c-s"), 4.5); ctx.restore();
+      textAnStrecke(ctx, Sp, q, streckenText("s"), css("--c-s"), Rp, { abstand: 18 });
+    } else if (P.auf > U1) {             // am Kreisausschnitt: s ist der Radius
+      const a = K.randPunkte[0], c = K.randPunkte[NK];
+      [a, c].forEach((p, i) => { const q = proj(p, k); linie(ctx, Sp, q, css("--c-s"), 4.5);
+        if (i === 0) textAnStrecke(ctx, Sp, q, streckenText("s"), css("--c-s"), proj(K.rand(0), k), { gesucht: F.gesucht === "s", abstand: 18 }); });
+    }
+  }
+  if (ht < 0.01 && zu > 0.5) beschriftung(ctx, "h = 0: Der Kegel ist ganz flach!", szene.b / 2, fs(26), { farbe: css("--c-h"), groesse: 16 });
+  // Flächen beschriften
+  if (P.auf > 0.05) {
+    const g0 = proj(mul(norm(v3(0.3, 0, -0.9)), F.r * 0.45), k); beschriftung(ctx, "G", g0.x, g0.y, { farbe: rot, groesse: 20 });
+    const mm = proj(lerp3(K.spitze, K.rand(0), 0.5), k); beschriftung(ctx, "M", mm.x, mm.y, { farbe: css("--c-m"), groesse: 20 });
+  }
+  if (dreieckSichtbar) {   // rechter Winkel des Dreiecks gut sichtbar
+    ctx.save(); ctx.globalAlpha = zu; rechterWinkel(ctx, k, F0, dir, OBEN, Math.min(F.r, ht) * 0.14, "#1b2430"); ctx.restore();
+  }
+  punkt(ctx, Sp, "#2d3946", 4.5);
+}
+
+/* ===================== Flaches Dreieck daneben (SVG) ===================== */
+function dreieckZeigen() {
+  const box = $("dreieckBox"), ht = hoehe();
+  if (!F.gesucht && ht >= 0.01) {
+    box.classList.remove("versteckt");
+    box.innerHTML = `<b>Hier brauchst du keinen Pythagoras:</b> <i>r</i> und <i>s</i> sind beide gegeben.
+      Die <span class="hF">Höhe h</span> gibt es zwar, aber für die Oberfläche brauchst du sie <b>nicht</b>:
+      <i>O</i> = π · <i>r</i>² + π · <i>r</i> · <i>s</i>.
+      <div class="falle"><b>Achtung, Falle:</b> Nicht <i>h</i> statt <i>s</i> nehmen! Für den Mantel zählt die <span class="sF">Mantellinie s</span> außen auf dem Kegel.</div>`;
+    return;
+  }
+  if (ht < 0.01) {
+    box.classList.remove("versteckt");
+    box.innerHTML = `<b>Hier brauchst du keinen Pythagoras:</b> <i>r</i> und <i>s</i> sind beide gegeben.
+      <div class="falle"><b>Achtung:</b> <i>r</i> = <i>s</i> = 15 cm. Dann ist die Höhe <i>h</i> = 0 – der Kegel ist ganz flach.
+      Abgerollt ist der Mantel ein <b>ganzer Kreis</b>. Rechnen kann man trotzdem: <i>O</i> = π · <i>r</i>² + π · <i>r</i> · <i>s</i>.</div>`;
+    return;
+  }
+  box.classList.toggle("versteckt", !dreieck);
+  if (!dreieck) return;
+  // Maßstab: längste Seite s auf ~300 px
+  const sk = 230 / Math.max(F.r, ht), w = F.r * sk, hh = ht * sk, x0 = 125, y0 = hh + 30, W = w + 215, H = hh + 70;
+  const T = n => streckenText(n), ges = n => F.gesucht === n;
+  const kasten = (x, y, text, farbe, g) => `<g><rect x="${x - text.length * 4.6 - 6}" y="${y - 14}" width="${text.length * 9.2 + 12}" height="26" rx="5"
+      fill="${g ? "#fff3b0" : "#fff"}" stroke="${g ? "#f9a825" : farbe}" stroke-width="${g ? 2.5 : 1.2}"/>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-weight="700" font-size="16" fill="${farbe}">${text}</text></g>`;
+  const ang = Math.atan2(hh, w) * 180 / Math.PI;
+  box.innerHTML = `<b>Das rechtwinklige Dreieck – flach herausgenommen:</b>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="rechtwinkliges Dreieck aus h, r und s">
+      <polygon points="${x0},${y0} ${x0 + w},${y0} ${x0},${y0 - hh}" fill="rgba(249,168,37,.45)" stroke="#c17900" stroke-width="1.5"/>
+      <line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y0 - hh}" stroke="${css("--c-h")}" stroke-width="5" stroke-dasharray="9 6"/>
+      <line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${css("--c-r")}" stroke-width="5"/>
+      <line x1="${x0 + w}" y1="${y0}" x2="${x0}" y2="${y0 - hh}" stroke="${css("--c-s")}" stroke-width="5"/>
+      <polyline points="${x0 + 18},${y0} ${x0 + 18},${y0 - 18} ${x0},${y0 - 18}" fill="none" stroke="#1b2430" stroke-width="2"/>
+      <circle cx="${x0 + 9}" cy="${y0 - 9}" r="2.5" fill="#1b2430"/>
+      <circle cx="${x0}" cy="${y0}" r="4" fill="#1b2430"/><text x="${x0 - 8}" y="${y0 + 20}" font-size="14" font-weight="700">M</text>
+      <circle cx="${x0}" cy="${y0 - hh}" r="4" fill="#1b2430"/><text x="${x0 - 8}" y="${y0 - hh - 10}" font-size="14" font-weight="700">S</text>
+      ${kasten(x0 - 8 - T("h").length * 4.6, y0 - hh / 2, T("h"), css("--c-h"), ges("h"))}
+      ${kasten(x0 + w / 2, y0 + 26, T("r"), css("--c-r"), ges("r"))}
+      ${kasten(x0 + w / 2 + 14 + T("s").length * 4.6, y0 - hh / 2 - 4, T("s"), css("--c-s"), ges("s"))}
+    </svg>
+    <div id="dreieckText">Der <b>rechte Winkel</b> liegt unten in der Mitte <b>M</b> – denn <span class="hF">h</span> steht senkrecht auf der Grundfläche.
+      Die <span class="sF">Mantellinie s</span> liegt gegenüber vom rechten Winkel: Sie ist die <b>längste Seite</b>.
+      ${F.gesucht === "s" ? "Gesucht ist die <b>längste</b> Seite <i>s</i>." : F.gesucht === "r" ? "Gesucht ist eine <b>kurze</b> Seite <i>r</i>." : ""}</div>`;
+}
+
+/* ===================== Bedienfeld ===================== */
+function gegebenZeigen() {
+  const g = F.gegeben.map(n => `<i>${n}</i> = ${zahl(n === "r" ? F.r : n === "s" ? F.s : hoehe())} cm`).join(" &nbsp;und&nbsp; ");
+  $("gegeben").innerHTML = `<b>${fallTitel(F)}</b> &nbsp;Gegeben: ${g}<br>Gesucht: <b>Oberfläche <i>O</i> = <span class="gF">G</span> + <span class="mF">M</span></b>` +
+    (F.gesucht ? ` &nbsp;– dafür fehlt <span class="ges">${F.gesucht} = ?</span>` : ` &nbsp;– es fehlt keine Strecke.`);
+}
+const STRECKEN = [{ id: "r", name: "Radius r", farbe: "--c-r" }, { id: "h", name: "Höhe h", farbe: "--c-h" },
+  { id: "s", name: "Mantellinie s", farbe: "--c-s" }, { id: "u", name: "Umfang u / Bogen b", farbe: "--c-g" }];
+function streckenKnoepfe() {
+  const box = $("strecken"); box.innerHTML = "";
+  for (const s of STRECKEN) { const k = document.createElement("button");
+    k.innerHTML = `<span class="punkt" style="background:var(${s.farbe})"></span><span>${s.name}</span>`;
+    k.classList.toggle("aktiv", zeige[s.id]); k.onclick = () => { zeige[s.id] = !zeige[s.id]; streckenKnoepfe(); }; box.appendChild(k); }
+}
+for (const f of FAELLE) {
+  const k = document.createElement("button"); k.dataset.id = f.id; k.innerHTML = `${fallName(f)}<span>${f.text}</span>`;
+  k.onclick = () => { fallSetzen(f); }; $("faelle").appendChild(k);
+}
+function fallSetzen(f) { F = f; werteZeigen = false; aktualisieren(); einpassen(); }
+const ANSICHTEN = [{ name: "Schräg von oben", yaw: -0.35, pitch: 0.32 }, { name: "Von vorne", yaw: 0, pitch: 0.03 },
+  { name: "Von oben (Netz)", yaw: 0, pitch: Math.PI / 2 - 0.001 }, { name: "Von unten", yaw: -0.35, pitch: -0.5 }];
+for (const a of ANSICHTEN) { const k = document.createElement("button"); k.textContent = a.name;
+  k.onclick = () => { drehenSetzen(false); kam.ziel = { yaw: a.yaw, pitch: a.pitch }; }; $("ansichten").appendChild(k); }
+function aktualisieren() {
+  document.querySelectorAll("#faelle button").forEach(k => k.classList.toggle("aktiv", k.dataset.id === F.id));
+  gegebenZeigen(); streckenKnoepfe(); dreieckZeigen(); aufAnzeigen();
+  $("btnDreieck").classList.toggle("aktiv", dreieck && !!F.gesucht); $("btnDreieck").textContent = !F.gesucht ? "△ hier kein Dreieck nötig" : dreieck ? "△ Dreieck im Kegel: an" : "△ Dreieck im Kegel zeigen";
+  $("btnDreieck").disabled = !F.gesucht;
+  $("btnWerte").disabled = !F.gesucht; $("btnWerte").classList.toggle("aktiv", werteZeigen);
+  $("btnWerte").textContent = F.gesucht ? (werteZeigen ? `Gesuchte Größe: ${F.gesucht} ≈ ${zahl(F.gesucht === "s" ? F.s : F.r)} cm` : `Gesuchte Größe: ${F.gesucht} = ? (aufdecken)`) : "Gesuchte Größe: –";
+  $("btnDurch").textContent = `Durchsichtig: ${durchsichtig ? "an" : "aus"}`; $("btnDurch").classList.toggle("aktiv", durchsichtig);
+}
+function aufAnzeigen() {
+  $("aufRegler").value = P.auf; $("aufWert").textContent = `${Math.round(P.auf * 100)} %`;
+  const z = P.zielAuf !== null ? P.zielAuf : (P.auf > 0.5 ? 1 : 0);
+  $("btnAuf").textContent = z >= 0.5 ? "◀ Mantel aufrollen" : "▶ Mantel abrollen";
+}
+function abrollen(ziel) {
+  P.zielAuf = ziel;
+  if (ziel > 0.5 && kam.pitch < 0.9) { drehenSetzen(false); kam.ziel = { yaw: kam.yaw, pitch: 1.05 }; }
+  if (ziel < 0.5 && kam.pitch > 0.6) kam.ziel = { yaw: kam.yaw, pitch: 0.32 };
+  aufAnzeigen();
+}
+function drehenSetzen(w) { drehen = w; $("btnDrehen").textContent = `⟳ Drehen: ${drehen ? "an" : "aus"}`; $("btnDrehen").classList.toggle("aktiv", drehen); }
+$("btnAuf").onclick = () => { const offen = P.zielAuf !== null ? P.zielAuf > 0.5 : P.auf > 0.5; abrollen(offen ? 0 : 1); };
+$("aufRegler").addEventListener("input", e => { P.zielAuf = null; P.auf = parseFloat(e.target.value); aufAnzeigen(); });
+$("btnDrehen").onclick = () => drehenSetzen(!drehen);
+$("btnDurch").onclick = () => { durchsichtig = !durchsichtig; aktualisieren(); };
+$("btnDreieck").onclick = () => { dreieck = !dreieck; if (dreieck) { zeige.r = zeige.h = zeige.s = true; if (P.auf > 0.05) abrollen(0); } aktualisieren(); };
+$("btnWerte").onclick = () => { werteZeigen = !werteZeigen; aktualisieren(); };
+$("btnPNG").onclick = () => speichern(F.id === "bsp" ? "beispiel_kegel.png" : `aufgabe9${F.id}_kegel.png`, $("szene").toDataURL("image/png"));
+$("btnVoll").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnGross").onclick = () => { document.body.classList.toggle("gross"); $("btnGross").classList.toggle("aktiv"); };
+
+/* Drehen, Zoomen */
+const zeiger = new Map(); let pinch = null, bewegt = 0; const cv = $("szene");
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 1) bewegt = 0;
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: kam.zoom }; } });
+cv.addEventListener("pointermove", e => { if (!zeiger.has(e.pointerId)) return;
+  const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2 && pinch) { const [a, b] = [...zeiger.values()]; kam.zoom = klemme(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.4, 3); return; }
+  const dx = e.clientX - alt.x, dy = e.clientY - alt.y; bewegt += Math.abs(dx) + Math.abs(dy);
+  if (bewegt > 6) { cv.classList.add("zieht"); drehenSetzen(false); kam.ziel = null; kam.yaw -= dx * 0.01; kam.pitch = klemme(kam.pitch + dy * 0.01, -1.45, Math.PI / 2 - 0.001); } });
+const loslassen = e => { zeiger.delete(e.pointerId); cv.classList.remove("zieht"); if (zeiger.size < 2) pinch = null; };
+cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
+cv.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = klemme(kam.zoom * Math.exp(-e.deltaY * 0.0012), 0.4, 3); }, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.key !== " ") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); $("btnAuf").click(); }
+  else if (k === "arrowleft") { drehenSetzen(false); kam.yaw += 0.15; } else if (k === "arrowright") { drehenSetzen(false); kam.yaw -= 0.15; }
+  else if (k === "arrowup") kam.pitch = Math.min(Math.PI / 2 - 0.001, kam.pitch + 0.1); else if (k === "arrowdown") kam.pitch = Math.max(-1.45, kam.pitch - 0.1);
+  else if (k === "d") $("btnDurch").click(); else if (k === "r") { kam.zoom = 1; kam.ziel = { yaw: -0.35, pitch: 0.32 }; }
+  else if (k === "g") $("btnGross").click(); else if (k === "f") $("btnVoll").click();
+});
+
+/* ===================== Schritt für Schritt (zum aktuell gewählten Fall) ===================== */
+function zustand({ auf = 0, strecken = [], drei = false, durch = false, ansicht = { yaw: -0.35, pitch: 0.32 }, dreh = false }) {
+  return () => { for (const s of Object.keys(zeige)) zeige[s] = strecken.includes(s);
+    dreieck = drei; durchsichtig = durch; P.zielAuf = auf; drehenSetzen(dreh); kam.ziel = dreh ? null : ansicht; aktualisieren(); };
+}
+const VORNE = { yaw: -0.2, pitch: 0.15 }, OBEN_SICHT = { yaw: -0.2, pitch: 1.05 };
+function schritteFuer(f) {
+  const ges = f.gesucht, gg = f.gegeben.map(n => `<i>${n}</i>`).join(" und ");
+  const L = [
+    { text: `${f.id === "bsp" ? "Das ist unser <b>Beispiel-Kegel</b>" : `Das ist der Kegel aus <b>9${f.id})</b>`}. Gegeben sind ${gg}. Gesucht ist die <b>Oberfläche</b>. Dreh den Kegel und schau ihn dir an.`,
+      tun: zustand({ dreh: true }) },
+    { text: `Wo ist was? Der <span class="rF">Radius r</span> liegt unten in der Grundfläche, die <span class="hF">Höhe h</span> geht innen
+      senkrecht nach oben zur Spitze, die <span class="sF">Mantellinie s</span> liegt außen auf dem Mantel.`,
+      tun: zustand({ strecken: ["r", "h", "s"], durch: true, ansicht: VORNE }) },
+  ];
+  if (ges) {
+    L.push({ text: `Für die Oberfläche brauchst du <i>r</i> und <i>s</i>. Hier fehlt <span class="ges" style="background:#fff3b0;border:2px solid #f9a825;border-radius:5px;padding:0 .3em"><b>${ges} = ?</b></span>.
+      Dafür gibt es ein <b>rechtwinkliges Dreieck</b> im Kegel: aus <i>h</i>, <i>r</i> und <i>s</i>.`,
+      tun: zustand({ strecken: ["r", "h", "s"], drei: true, ansicht: VORNE }) });
+    L.push({ text: `Der rechte Winkel liegt unten in der Mitte. <i>s</i> liegt gegenüber und ist die <b>längste Seite</b>.
+      ${ges === "s" ? "Gesucht ist die längste Seite → beim Pythagoras wird <b>addiert</b>." : "Gesucht ist eine kurze Seite → beim Pythagoras wird <b>abgezogen</b>."}
+      Rechts siehst du das Dreieck flach.`,
+      tun: zustand({ strecken: ["r", "h", "s"], drei: true, ansicht: { yaw: 0, pitch: 0.03 } }) });
+  } else if (f.id === "bsp") {
+    L.push({ text: `Hier sind <i>r</i> und <i>s</i> schon gegeben – <b>kein Pythagoras</b> nötig.
+      Die <span class="hF">Höhe h</span> ist zwar da, aber für die Oberfläche brauchst du sie <b>nicht</b>. Achtung: nicht <i>h</i> statt <i>s</i> nehmen!`,
+      tun: zustand({ strecken: ["r", "h", "s"], durch: true, ansicht: VORNE }) });
+  } else {
+    L.push({ text: `Hier sind <i>r</i> und <i>s</i> schon gegeben – <b>kein Pythagoras</b> nötig. Aber Achtung: <i>r</i> = <i>s</i>.
+      Dann ist <i>h</i> = 0 – der Kegel ist ganz flach.`, tun: zustand({ strecken: ["r", "s"], ansicht: { yaw: -0.35, pitch: 0.45 } }) });
+  }
+  L.push({ text: `Jetzt nehmen wir den <span class="mF">Mantel</span> ab und rollen ihn ab. Unten bleibt die <span class="gF">Grundfläche G</span> (Kreis).`,
+    tun: zustand({ auf: 1, strecken: ["r", "u"], ansicht: OBEN_SICHT }) });
+  L.push({ text: `Der Mantel ist ein <b>Kreisausschnitt</b>. Sein Radius ist die <span class="sF">Mantellinie s</span>. Sein Bogen <i>b</i> ist so lang
+      wie der Umfang <i>u</i> der Grundfläche.${f.id === "a" ? " Hier ist es sogar ein <b>ganzer Kreis</b>, weil <i>r</i> = <i>s</i>." : ""}`,
+    tun: zustand({ auf: 1, strecken: ["r", "s", "u"], ansicht: OBEN_SICHT }) });
+  L.push({ text: `Die Oberfläche besteht aus diesen beiden Flächen: <b><i>O</i> = <span class="gF">G</span> + <span class="mF">M</span>
+      = π · <i>r</i>² + π · <i>r</i> · <i>s</i></b>.`,
+    tun: zustand({ auf: 1, strecken: ["r", "s", "u"], ansicht: OBEN_SICHT }) });
+  return L;
+}
+let SCHRITTE = [], si = 0;
+function schrittZeigen() {
+  $("schrittNr").textContent = `${fallName(F)} – Schritt ${si + 1} von ${SCHRITTE.length}`; $("schrittText").innerHTML = SCHRITTE[si].text;
+  SCHRITTE[si].tun(); $("btnZurueck").disabled = si === 0; $("btnWeiter").disabled = si === SCHRITTE.length - 1;
+}
+$("btnSchritt").onclick = () => { SCHRITTE = schritteFuer(F); si = 0; $("schritte").classList.add("an"); schrittZeigen(); };
+$("btnSchrittEnde").onclick = () => $("schritte").classList.remove("an");
+$("btnZurueck").onclick = () => { if (si > 0) { si--; schrittZeigen(); } };
+$("btnWeiter").onclick = () => { if (si < SCHRITTE.length - 1) { si++; schrittZeigen(); } };
+// Fallwechsel während Schritt für Schritt: neu starten
+document.querySelectorAll("#faelle button").forEach(k => k.addEventListener("click", () => { if ($("schritte").classList.contains("an")) $("btnSchritt").click(); }));
+
+/* ===================== Start ===================== */
+let tAlt = null;
+function bild(t) {
+  const dt = tAlt === null ? 0 : Math.min(0.05, (t - tAlt) / 1000); tAlt = t;
+  if (P.zielAuf !== null) { const d = P.zielAuf - P.auf, st = dt * 0.32;
+    if (Math.abs(d) <= st) { P.auf = P.zielAuf; P.zielAuf = null; } else P.auf += Math.sign(d) * st; aufAnzeigen(); }
+  if (drehen) kam.yaw -= 0.25 * dt;
+  if (kam.ziel) { let d = kam.ziel.yaw - kam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    kam.yaw += d * 0.08; kam.pitch += (kam.ziel.pitch - kam.pitch) * 0.08;
+    if (Math.abs(d) < 0.002 && Math.abs(kam.ziel.pitch - kam.pitch) < 0.002) { kam.yaw = kam.ziel.yaw; kam.pitch = kam.ziel.pitch; kam.ziel = null; } }
+  zeichne(); requestAnimationFrame(bild);
+}
+aktualisieren(); einpassen(); drehenSetzen(true); requestAnimationFrame(bild);
+</script>
+</body>
+</html>
