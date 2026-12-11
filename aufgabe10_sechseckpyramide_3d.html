@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufgabe 10 – Oberfläche der Sechseckpyramide in 3D</title>
+<!--
+  Buch S. 50, Nr. 10: Sechseckpyramide in 3D (drehbar), Mantel aufklappen (Netz), die rechtwinkligen Dreiecke
+  (Grundfläche, innen, Seitenfläche) im Körper einblenden und flach daneben zeigen. Nur Bilder, keine Rechnung.
+  Eine Datei, offline, keine externen Einbindungen. Dezimalpunkt statt Komma.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-g: #c62828;  --c-m: #2e7d32;  --c-s: #1565c0;  --c-h: #7b1fa2;  --c-a: #263238;
+    --c-ha: #e65100; --c-hg: #00838f; --c-dreieck: #f9a825;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift); font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .8em; padding: .5em 1em; background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  main { display: grid; gap: .8em; padding: .8em; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene steuerung" "info info"; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "szene" "steuerung" "info"; } }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: .6em 0 .35em; color: var(--text2); font-weight: 600; }
+  .karte h2:first-child { margin-top: 0; }
+  #szeneKarte { grid-area: szene; } #steuerKarte { grid-area: steuerung; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 64vh; min-height: 330px; cursor: grab; border-radius: 8px; background: linear-gradient(#fbfcfe, #eef2f7); }
+  #szene.zieht { cursor: grabbing; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em;
+           border-radius: 8px; border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  #faelle button { font-weight: 600; }
+  #faelle button span { display: block; font-weight: 400; font-size: .85em; color: var(--text2); }
+  #aufBox { display: flex; align-items: center; gap: .6em; margin: .5em 0 .2em; flex-wrap: wrap; }
+  #aufBox input { flex: 1 1 10em; }
+  #aufWert { min-width: 3.5em; font-variant-numeric: tabular-nums; text-align: right; }
+  #btnAuf { min-width: 10em; }
+  .strecken button { display: inline-flex; align-items: center; gap: .4em; }
+  #dreiecke button { text-align: left; }
+  #dreiecke button.aktiv { background: #fff3b0; }
+  .punkt { width: 1em; height: 1em; border-radius: 50%; flex: none; display: inline-block; }
+  #gegeben { padding: .5em .8em; border-radius: 8px; background: #eef4fb; border-left: 6px solid var(--akzent); font-size: 1.05em; }
+  .ges { background: #fff3b0; border: 2px solid #f9a825; border-radius: 5px; padding: 0 .3em; font-weight: 700; white-space: nowrap; }
+  #dreieckBox { margin-top: .5em; border: 2px solid var(--c-dreieck); border-radius: 8px; padding: .4em .6em; background: #fffdf3; }
+  #dreieckBox svg { width: 100%; max-width: 380px; height: auto; display: block; margin: 0 auto; }
+  #schritte { display: none; margin-bottom: .6em; padding: .6em .8em; border-left: 5px solid var(--akzent); background: #eef4fb; border-radius: 6px; }
+  #schritte.an { display: block; }
+  #schrittText { font-size: 1.1em; margin: .2em 0 .3em; }
+  .falle { margin-top: .5em; padding: .45em .7em; background: #fdecea; border-radius: 6px; border-left: 6px solid #c62828; }
+  .klein { color: var(--text2); font-size: .85em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em; font-size: .85em; background: var(--flaeche); }
+  details summary { cursor: pointer; font-weight: 600; }
+  .versteckt { display: none !important; }
+  .hF { color: var(--c-h); font-weight: 700; } .sF { color: var(--c-s); font-weight: 700; } .aF { color: var(--c-a); font-weight: 700; }
+  .haF { color: var(--c-ha); font-weight: 700; } .hgF { color: var(--c-hg); font-weight: 700; }
+  .gF { color: var(--c-g); font-weight: 700; } .mF { color: var(--c-m); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aufgabe 10 (Buch S. 50): Oberfläche der Sechseckpyramide – wo ist was?</h1>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+<main>
+  <section class="karte" id="szeneKarte">
+    <div class="zeile" id="faelle"></div>
+    <div class="zeile" style="justify-content:flex-end; margin:.4em 0 .3em">
+      <button id="btnDrehen">⟳ Drehen: an</button>
+      <button id="btnDurch" title="Pyramide durchsichtig machen (D)">Durchsichtig: aus</button>
+    </div>
+    <canvas id="szene" aria-label="Sechseckpyramide in 3D"></canvas>
+    <div id="aufBox">
+      <button id="btnAuf" class="haupt" title="Mantel aufklappen / zuklappen (Leertaste)">▶ Aufklappen (Netz)</button>
+      <input type="range" id="aufRegler" min="0" max="1" step="0.01" value="0" aria-label="Aufklappen">
+      <span id="aufWert">0 %</span>
+    </div>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger.</p>
+  </section>
+
+  <section class="karte" id="steuerKarte">
+    <div id="schritte">
+      <div class="zeile" style="justify-content:space-between">
+        <b id="schrittNr"></b>
+        <span class="zeile"><button id="btnZurueck">◀ zurück</button><button id="btnWeiter" class="haupt">weiter ▶</button>
+          <button id="btnSchrittEnde" title="Schritt-für-Schritt beenden">✕</button></span>
+      </div>
+      <div id="schrittText"></div>
+    </div>
+    <div id="gegeben"></div>
+    <h2>Einblenden:</h2>
+    <div class="zeile strecken" id="strecken"></div>
+    <h2>Rechtwinklige Dreiecke (in der Reihenfolge, wie man sie braucht):</h2>
+    <div class="zeile" id="dreiecke"></div>
+    <div class="zeile" style="margin-top:.5em"><button id="btnWerte" title="Fehlende Größen als Zahl zeigen">Fehlende Größen: ? (aufdecken)</button></div>
+    <div id="dreieckBox" class="versteckt"></div>
+    <h2>Ansicht:</h2>
+    <div class="zeile" id="ansichten"></div>
+    <div class="zeile" style="margin-top:.6em">
+      <button id="btnSchritt" class="haupt">Schritt für Schritt besprechen</button>
+      <button id="btnPNG">Bild speichern (PNG)</button>
+    </div>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <p>Die drei Sechseckpyramiden aus Aufgabe 10 (Buch S. 50). Man sieht die Pyramide in 3D, kann den Mantel zum Netz aufklappen
+      (<span class="gF">Grundfläche G</span> rot, <span class="mF">Mantel M</span> grün) und die <b>rechtwinkligen Dreiecke</b> einblenden,
+      die man für die fehlenden Größen braucht. Fehlende Größen stehen mit „?“ da; die Rechnung macht ihr selbst.</p>
+      <p>Die Grundfläche besteht aus <b>6 gleichseitigen Dreiecken</b> mit der Seite <i>a</i>: <i>G</i> = 6 · ½ · <i>a</i> · <i>h</i><sub>G</sub>.
+      Der Mantel besteht aus <b>6 Seitendreiecken</b>: <i>M</i> = 6 · ½ · <i>a</i> · <i>h</i><sub>a</sub>. Beim Sechseck ist der Weg von der Mitte zur Ecke genau <i>a</i>.</p>
+    </details>
+    <p class="klein">Tastatur: <kbd>Leertaste</kbd> aufklappen/zuklappen · <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> drehen ·
+      <kbd>D</kbd> durchsichtig · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fs = px => Math.round(px * (document.body.classList.contains("gross") ? 1.3 : 1));
+function fmt(x, stellen = 2, einheit = "") {           // Dezimalpunkt
+  if (!isFinite(x)) return "–";
+  let s = Math.abs(x).toFixed(stellen); let [ganz, rest] = s.split(".");
+  if (ganz.length >= 5) ganz = ganz.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  s = (x < 0 && Number(s) !== 0 ? "−" : "") + ganz + (rest ? "." + rest : "");
+  return einheit ? s + " " + einheit : s;
+}
+function zahl(x, n = 2) { let s = fmt(x, n); if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, ""); return s; }
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false); new ResizeObserver(() => anpassen()).observe(canvas); return obj;
+}
+/** Text in Stücke zerlegen: "h_G = 7" -> h, G (tief), " = 7" */
+function stuecke(text) { const t = []; const re = /_([A-Za-z0-9])/g; let i = 0, m;
+  while ((m = re.exec(text))) { if (m.index > i) t.push({ s: text.slice(i, m.index), tief: false }); t.push({ s: m[1], tief: true }); i = m.index + 2; }
+  if (i < text.length) t.push({ s: text.slice(i), tief: false }); return t; }
+/** Beschriftung mit tiefgestellten Zeichen; gesucht = gelber Kasten */
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center", gesucht = false, hintergrund = true, alpha = 1 } = {}) {
+  ctx.save(); ctx.globalAlpha *= alpha; const g = fs(groesse), gt = Math.round(g * 0.72);
+  const T = stuecke(text); let w = 0;
+  for (const t of T) { ctx.font = `700 ${t.tief ? gt : g}px ${css("--schrift")}`; t.w = ctx.measureText(t.s).width; w += t.w; }
+  const pad = 4, x0 = ausrichtung === "center" ? x - w / 2 : ausrichtung === "right" ? x - w : x;
+  if (hintergrund) {
+    ctx.fillStyle = gesucht ? "#fff3b0" : "rgba(255,255,255,.92)"; ctx.strokeStyle = gesucht ? "#f9a825" : farbe; ctx.lineWidth = gesucht ? 2.5 : 1.2;
+    ctx.beginPath(); const rx = x0 - pad - 2, ry = y - g * 0.62 - pad, rw = w + 2 * pad + 4, rh = g * 1.24 + 2 * pad;
+    ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 5) : ctx.rect(rx, ry, rw, rh); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = farbe; ctx.textBaseline = "middle"; ctx.textAlign = "left"; let xx = x0;
+  for (const t of T) { ctx.font = `700 ${t.tief ? gt : g}px ${css("--schrift")}`; ctx.fillText(t.s, xx, y + (t.tief ? g * 0.28 : 0)); xx += t.w; }
+  ctx.restore();
+}
+const html = name => name.replace(/_([A-Za-z0-9])/g, "<sub>$1</sub>").replace(/^([a-z])/, "<i>$1</i>");
+function speichern(name, inhalt) { const a = document.createElement("a"); a.href = inhalt; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const glatt = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const klemme = (x, a, b) => Math.max(a, Math.min(b, x));
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+const lerp3 = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+const OBEN = v3(0, 1, 0);
+
+/* ===================== Aufgabe 10 ===================== */
+// gegeben: Werte aus dem Buch; egal: Größe wird nicht gebraucht; dreiecke: Reihenfolge, in der man sie braucht.
+// werte: fehlende Größen wie im Lösungsblatt (Zwischenergebnisse auf 2 Nachkommastellen gerundet)
+const FAELLE = [
+  { id: "a", a: 9, h: 12, gegeben: ["a", "h"], egal: ["s"], text: "a = 9 cm; h = 12 cm",
+    dreiecke: [{ id: "G", ges: "h_G" }, { id: "ha", ges: "h_a" }], werte: { h_G: 7.79, h_a: 14.31 } },
+  { id: "b", a: 9, h: Math.sqrt(63), gegeben: ["a", "s"], egal: ["h"], text: "a = 9 cm; s = 12 cm",
+    dreiecke: [{ id: "G", ges: "h_G" }, { id: "s", ges: "h_a" }], werte: { h_G: 7.79, h_a: 11.12 } },
+  { id: "c", a: Math.sqrt(63), h: 9, gegeben: ["h", "s"], egal: [], text: "h = 9 cm; s = 12 cm",
+    dreiecke: [{ id: "a", ges: "a" }, { id: "G", ges: "h_G" }, { id: "s", ges: "h_a" }], werte: { a: 7.94, "a/2": 3.97, h_G: 6.88, h_a: 11.32 } },
+];
+let F = FAELLE[0];
+const P = { auf: 0, zielAuf: null };
+const zeige = { a: true, h: true, h_a: false, s: true, h_G: false, sechs: false };
+let dreieck = null, werteZeigen = false, durchsichtig = false, drehen = true;
+const kam = { yaw: -0.35, pitch: 0.32, zoom: 1, ziel: null };
+/** genaue Maße (für die Zeichnung) */
+function masse() {
+  const a = F.a, h = F.h, hG = a * Math.sqrt(3) / 2, ha = Math.hypot(h, hG), s = Math.hypot(h, a);
+  return { a, "a/2": a / 2, h, s, h_G: hG, h_a: ha };
+}
+const GRUND = n => n === "a/2" ? "a" : n;   // a/2 ist bekannt, sobald a bekannt ist
+function status(name) {
+  const g = GRUND(name);
+  if (F.gegeben.includes(g)) return "geg";
+  if (F.egal.includes(g)) return "egal";
+  return "ges";
+}
+/** Beschriftung einer Strecke: gegeben -> Wert, fehlt -> "?" (oder Wert, wenn aufgedeckt), nicht nötig -> nur Name */
+function streckenText(name) {
+  const st = status(name), w = masse()[name];
+  if (st === "geg") return `${name} = ${zahl(w)} cm`;
+  if (st === "egal") return name;
+  const wz = F.werte[name] ?? w;
+  return werteZeigen ? `${name} ≈ ${zahl(wz)} cm` : `${name} = ?`;
+}
+
+/* ===================== Geometrie ===================== */
+// Ecken bei 30° + k·60°: Kante 5 (E5–E0) zeigt nach +x, ihre Mitte K liegt bei (h_G | 0 | 0).
+function grundEcken() { const a = F.a, e = []; for (let k = 0; k < 6; k++) { const t = Math.PI / 6 + k * Math.PI / 3; e.push(v3(a * Math.cos(t), 0, a * Math.sin(t))); } return e; }
+function pyramideBauen(u) {
+  const E = grundEcken(), H = F.h, flaechen = [], seiten = [];
+  flaechen.push({ art: "G", pts: E, n: v3(0, -1, 0) });
+  for (let k = 0; k < 6; k++) {
+    const A0 = E[k], B0 = E[(k + 1) % 6], m = mul(add(A0, B0), 0.5);
+    const o = norm(m), rho = laenge(m), ha = Math.hypot(H, rho), phi = Math.atan2(H, rho);
+    const th = (Math.PI - phi) * (1 - u);
+    const dir = add(mul(o, Math.cos(th)), mul(OBEN, Math.sin(th)));     // von der Kantenmitte zur Spitze
+    const S = add(m, mul(dir, ha));
+    const nn = add(mul(o, Math.sin(th)), mul(OBEN, -Math.cos(th)));
+    const seite = { k, A0, B0, m, o, ha, S, dir };
+    seiten.push(seite); flaechen.push({ art: "M", pts: [A0, B0, S], n: nn, seite });
+  }
+  return { flaechen, seiten, E, spitze: v3(0, H, 0) };
+}
+/** wichtige Punkte: M Mitte, K Kantenmitte, E Ecke, S Spitze (fest), SS Spitze der Seitenfläche (klappt mit) */
+function punkte(K) { const sd = K.seiten[5]; return { M: v3(0, 0, 0), K: sd.m, E: sd.B0, E5: sd.A0, S: K.spitze, SS: sd.S, sd }; }
+// Strecken: von, bis, Name, Farbe, innen (nur beim geschlossenen Körper), weg (Beschriftung weg von diesem Punkt)
+const STRECKEN = {
+  kante: { von: "E5", bis: "E", name: "a", farbe: "--c-a", weg: "M", t: 0.25 },
+  mE:    { von: "M", bis: "E", name: "a", farbe: "--c-a", weg: "K", gestr: true },
+  aHalb: { von: "K", bis: "E", name: "a/2", farbe: "--c-a", weg: "M" },
+  h_G:   { von: "M", bis: "K", name: "h_G", farbe: "--c-hg", weg: "E", gestr: true },
+  h:     { von: "M", bis: "S", name: "h", farbe: "--c-h", weg: "K", innen: true, gestr: true, t: 0.38 },
+  h_a:   { von: "K", bis: "SS", name: "h_a", farbe: "--c-ha", weg: "E", t: 0.45 },
+  s:     { von: "E", bis: "SS", name: "s", farbe: "--c-s", weg: "K", t: 0.3 },
+};
+// Dreiecke: Ecken, rechter Winkel, Seiten (Schenkel senkrecht, Schenkel waagerecht, Hypotenuse) für das flache Bild
+const DREIECKE = {
+  G:  { titel: "in der Grundfläche", ecken: ["M", "K", "E"], recht: "K", innen: false, seiten: ["h_G", "aHalb", "mE"],
+        flach: { senk: "h_G", waag: "a/2", hyp: "a", oben: "M", rechts: "E" }, ansicht: { yaw: -0.5, pitch: 1.2 },
+        text: `Ein Sechstel des Sechsecks ist ein <b>gleichseitiges Dreieck</b> mit der Seite <i>a</i>. Die Höhe <span class="hgF">h<sub>G</sub></span>
+          teilt es in zwei Hälften. Der <b>rechte Winkel</b> liegt an der Kantenmitte. Die längste Seite ist <i>a</i> (Mitte → Ecke).` },
+  ha: { titel: "innen: Mitte – Kantenmitte – Spitze", ecken: ["M", "K", "S"], recht: "M", innen: true, seiten: ["h", "h_G", "h_a"],
+        flach: { senk: "h", waag: "h_G", hyp: "h_a", oben: "S", rechts: "K" }, ansicht: { yaw: 0, pitch: 0.05 },
+        text: `Die <span class="hF">Höhe h</span> steht senkrecht in der Mitte. Von der Mitte zur Kantenmitte ist es <span class="hgF">h<sub>G</sub></span>.
+          Die <span class="haF">Seitenhöhe h<sub>a</sub></span> liegt gegenüber vom rechten Winkel: Sie ist die <b>längste Seite</b>.` },
+  a:  { titel: "innen: Mitte – Ecke – Spitze", ecken: ["M", "E", "S"], recht: "M", innen: true, seiten: ["h", "mE", "s"],
+        flach: { senk: "h", waag: "a", hyp: "s", oben: "S", rechts: "E" }, ansicht: { yaw: -0.25, pitch: 0.05 },
+        text: `Die <span class="hF">Höhe h</span> steht senkrecht in der Mitte. Beim Sechseck ist der Weg von der Mitte zur Ecke <b>genau <i>a</i></b>!
+          Die <span class="sF">Seitenkante s</span> liegt gegenüber vom rechten Winkel: Sie ist die <b>längste Seite</b>.` },
+  s:  { titel: "in der Seitenfläche", ecken: ["K", "E", "SS"], recht: "K", innen: false, seiten: ["h_a", "aHalb", "s"],
+        flach: { senk: "h_a", waag: "a/2", hyp: "s", oben: "S", rechts: "E" }, ansicht: { yaw: -1.3, pitch: 0.35 },
+        text: `Die <span class="haF">Seitenhöhe h<sub>a</sub></span> teilt das Seitendreieck in zwei Hälften. Der <b>rechte Winkel</b> liegt unten
+          an der Kantenmitte. Die <span class="sF">Seitenkante s</span> ist die <b>längste Seite</b>, <i>a</i>/2 und <i>h</i><sub>a</sub> sind kürzer.` },
+};
+const STRECKE_FUER_NAME = { "h_G": "h_G", "a/2": "aHalb", "a": "mE", "h": "h", "h_a": "h_a", "s": "s" };
+
+/* ===================== Kamera ===================== */
+const szene = leinwand($("szene"), () => einpassen());
+let S0 = 30, S1 = 30, pivot0 = v3(0, 0, 0), pivot1 = v3(0, 0, 0), D = 80;
+function huelle(u) {
+  const K = pyramideBauen(u); let mn = v3(Infinity, Infinity, Infinity), mx = v3(-Infinity, -Infinity, -Infinity);
+  for (const f of K.flaechen) for (const p of f.pts) { mn = v3(Math.min(mn.x, p.x), Math.min(mn.y, p.y), Math.min(mn.z, p.z)); mx = v3(Math.max(mx.x, p.x), Math.max(mx.y, p.y), Math.max(mx.z, p.z)); }
+  const c = mul(add(mn, mx), 0.5); let R = 0; for (const f of K.flaechen) for (const p of f.pts) R = Math.max(R, laenge(sub(p, c)));
+  return { c, R };
+}
+function einpassen() {
+  const h0 = huelle(0), h1 = huelle(1); pivot0 = h0.c; pivot1 = h1.c;
+  D = 7 * Math.max(h0.R, h1.R) * 1.12;
+  const platz = Math.min(szene.b, szene.h * 1.25) / 2;
+  S0 = platz / (h0.R * 1.25); S1 = Math.min(szene.b, szene.h) / 2 / (h1.R * 1.1);
+}
+function kamDaten() {
+  const cy = Math.cos(kam.yaw), sy = Math.sin(kam.yaw), cp = Math.cos(kam.pitch), sp = Math.sin(kam.pitch);
+  const t = glatt(klemme(P.auf / 0.6, 0, 1));
+  return { cy, sy, cp, sp, pivot: lerp3(pivot0, pivot1, t), S: S0 + (S1 - S0) * t };
+}
+function drehe(p, k) { const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z; return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1); }
+function proj(p, k) { const q = drehe(sub(p, k.pivot), k), f = D / (D - q.z), s = k.S * kam.zoom; return { x: szene.b / 2 + s * f * q.x, y: szene.h * 0.52 - s * f * q.y, z: q.z }; }
+function zurKamera(n, p, k) { const nk = drehe(n, k), pk = drehe(sub(p, k.pivot), k); return dot(nk, v3(-pk.x, -pk.y, D - pk.z)) > 0; }
+
+/* ===================== Zeichnen ===================== */
+const LICHT = norm(v3(-0.45, 0.85, 0.6));
+function flaechenFarbe(f, vorn, alpha) {
+  const basis = f.art === "G" ? [236, 128, 120] : [150, 205, 120], l = 0.72 + 0.28 * Math.abs(dot(f.n, LICHT)) - (vorn ? 0 : 0.12);
+  return `rgba(${Math.round(basis[0] * l)},${Math.round(basis[1] * l)},${Math.round(basis[2] * l)},${alpha})`;
+}
+function linie(ctx, a, c, farbe, breite, gestrichelt) {
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round"; if (gestrichelt) ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore();
+}
+function punkt(ctx, p, farbe, r = 4) { ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); }
+function rechterWinkel(ctx, k, P0, d1, d2, gr, farbe) {
+  const a = proj(add(P0, mul(d1, gr)), k), c = proj(add(add(P0, mul(d1, gr)), mul(d2, gr)), k), e = proj(add(P0, mul(d2, gr)), k);
+  const m = proj(add(P0, add(mul(d1, gr / 2), mul(d2, gr / 2))), k);
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+  ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(m.x, m.y, 2.6, 0, 7); ctx.fill(); ctx.restore();
+}
+/** Beschriftung neben der Strecke a–c, weg vom Punkt „weg“ */
+function textAnStrecke(ctx, a, c, text, farbe, weg, opt = {}) {
+  const t = opt.t ?? 0.5, m = { x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t };
+  let nx = -(c.y - a.y), ny = c.x - a.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+  if (weg && (nx * (m.x - weg.x) + ny * (m.y - weg.y)) < 0) { nx = -nx; ny = -ny; }
+  const ab = fs(opt.abstand ?? 22);
+  beschriftung(ctx, text, m.x + nx * ab * 1.5, m.y + ny * ab, { farbe, gesucht: opt.gesucht, alpha: opt.alpha ?? 1 });
+}
+function tisch(ctx, k) {
+  if (kam.pitch < 0.03) return;
+  const h1 = huelle(1), c = h1.c, R = Math.ceil(h1.R + 2), x0 = Math.floor(c.x - R), x1 = Math.ceil(c.x + R), z0 = Math.floor(c.z - R), z1 = Math.ceil(c.z + R);
+  const st = Math.max(1, Math.round(R / 12));
+  const P4 = [v3(x0, 0, z0), v3(x1, 0, z0), v3(x1, 0, z1), v3(x0, 0, z1)].map(p => proj(p, k));
+  ctx.save(); ctx.globalAlpha = Math.min(1, kam.pitch * 4); ctx.fillStyle = "#f3eee4"; ctx.beginPath();
+  P4.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#e2d9c8"; ctx.lineWidth = 1;
+  for (let x = x0; x <= x1; x += st) { const a = proj(v3(x, 0, z0), k), b = proj(v3(x, 0, z1), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let z = z0; z <= z1; z += st) { const a = proj(v3(x0, 0, z), k), b = proj(v3(x1, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.restore();
+}
+function zeichne() {
+  const { ctx, b, h } = szene, k = kamDaten();
+  ctx.clearRect(0, 0, b, h);
+  const K = pyramideBauen(P.auf), zu = 1 - klemme(P.auf / 0.12, 0, 1);
+  tisch(ctx, k);
+  const alpha = (durchsichtig || dreieck) && zu > 0.02 ? 0.4 + 0.6 * (1 - zu) : 1;
+  const liste = K.flaechen.map(f => { const sp = mul(f.pts.reduce((q, p) => add(q, p), v3(0, 0, 0)), 1 / f.pts.length);
+    return { f, vorn: zurKamera(f.n, sp, k), z: proj(sp, k).z, pr: f.pts.map(p => proj(p, k)) }; });
+  liste.sort((a, c) => (a.vorn - c.vorn) || (a.z - c.z));
+  for (const e of liste) {
+    ctx.beginPath(); e.pr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+    ctx.fillStyle = flaechenFarbe(e.f, e.vorn, alpha); ctx.fill();
+    ctx.strokeStyle = e.f.art === "G" ? "rgba(120,20,20,.9)" : "rgba(30,70,30,.9)"; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.stroke();
+  }
+  extras(ctx, k, K, zu);
+}
+function extras(ctx, k, K, zu) {
+  const Pt = punkte(K), pp = {}; for (const n in Pt) if (Pt[n].x !== undefined) pp[n] = proj(Pt[n], k);
+  const ms = masse();
+  // Sechseck in 6 gleichseitige Dreiecke zerlegen
+  if (zeige.sechs) for (const e of K.E) linie(ctx, pp.M, proj(e, k), "rgba(198,40,40,.85)", 2, true);
+  // aktives Dreieck
+  const D3 = dreieck ? DREIECKE[dreieck] : null, dAlpha = D3 ? (D3.innen ? zu : 1) : 0;
+  if (D3 && dAlpha > 0.02) {
+    const q = D3.ecken.map(n => pp[n]);
+    ctx.save(); ctx.globalAlpha = dAlpha; ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+    ctx.fillStyle = "rgba(249,168,37,.6)"; ctx.fill(); ctx.strokeStyle = "#c17900"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  }
+  // Strecken: eingeschaltete + die des aktiven Dreiecks
+  const an = new Set();
+  if (zeige.a) an.add("kante"); if (zeige.h) an.add("h"); if (zeige.h_a) an.add("h_a"); if (zeige.s) an.add("s"); if (zeige.h_G) an.add("h_G");
+  if (D3 && dAlpha > 0.02) D3.seiten.forEach(s => an.add(s));
+  const reihenfolge = ["kante", "h_G", "mE", "aHalb", "h", "h_a", "s"];
+  const texte = [];
+  for (const id of reihenfolge) {
+    if (!an.has(id)) continue; const St = STRECKEN[id];
+    const al = St.innen ? zu : 1; if (al < 0.02) continue;
+    const A = pp[St.von], B = pp[St.bis];
+    ctx.save(); ctx.globalAlpha = al; linie(ctx, A, B, css(St.farbe), id === "kante" ? 4 : 4.5, St.gestr); ctx.restore();
+    // Beschriftung nicht doppelt: Kante a nur, wenn a nicht schon als Mitte–Ecke im Dreieck steht
+    if (id === "kante" && an.has("mE") && dAlpha > 0.5) continue;
+    texte.push({ A, B, St, al, weg: pp[St.weg] });
+  }
+  // rechte Winkel: h an M; h_a an K (Seitenfläche); Dreieck
+  if (an.has("h") && zu > 0.02) { ctx.save(); ctx.globalAlpha = zu; rechterWinkel(ctx, k, Pt.M, norm(Pt.K), OBEN, Math.min(F.a, F.h) * 0.12, css("--c-h")); ctx.restore(); }
+  if (an.has("h_a")) rechterWinkel(ctx, k, Pt.K, norm(sub(Pt.E, Pt.K)), Pt.sd.dir, Math.min(F.a, F.h) * 0.1, css("--c-ha"));
+  if (D3 && dAlpha > 0.02) {
+    const R0 = Pt[D3.recht], andere = D3.ecken.filter(n => n !== D3.recht).map(n => norm(sub(Pt[n], R0)));
+    ctx.save(); ctx.globalAlpha = dAlpha; rechterWinkel(ctx, k, R0, andere[0], andere[1], Math.min(F.a, F.h) * 0.13, "#1b2430"); ctx.restore();
+  }
+  for (const T of texte) {
+    const name = T.St.name;
+    textAnStrecke(ctx, T.A, T.B, streckenText(name), css(T.St.farbe), T.weg, { t: T.St.t, gesucht: status(name) === "ges" && !werteZeigen, alpha: T.al });
+  }
+  // Punkte benennen, wenn ein Dreieck gezeigt wird
+  if (D3 && dAlpha > 0.5) {
+    const NAMEN = { M: "M", K: "K", E: "E", S: "S", SS: "S" };
+    for (const n of D3.ecken) { const p = pp[n], d = { x: p.x - pp.M.x, y: p.y - pp.M.y }, l = Math.hypot(d.x, d.y) || 1;
+      const off = n === "M" ? { x: -fs(14), y: fs(16) } : { x: d.x / l * fs(16), y: d.y / l * fs(16) - (n === "S" || n === "SS" ? fs(6) : 0) };
+      punkt(ctx, p, "#1b2430", 4); beschriftung(ctx, NAMEN[n], p.x + off.x, p.y + off.y, { groesse: 14, hintergrund: false }); }
+  }
+  // Flächen beschriften
+  if (P.auf > 0.3) {
+    const g0 = proj(v3(-F.a * 0.35, 0, -F.a * 0.3), k); beschriftung(ctx, "G", g0.x, g0.y, { farbe: css("--c-g"), groesse: 20 });
+    for (const sd of K.seiten) { if (sd.k === 5 && (an.has("h_a") || an.has("s"))) continue;
+      const q = proj(add(mul(add(add(sd.A0, sd.B0), sd.S), 1 / 3), v3(0, 0, 0)), k); beschriftung(ctx, "M", q.x, q.y, { farbe: css("--c-m"), groesse: 17, hintergrund: false }); }
+  }
+  if (zu > 0.5) punkt(ctx, pp.S, "#2d3946", 4.5);
+}
+
+/* ===================== Flaches Dreieck daneben (SVG) ===================== */
+function dreieckZeigen() {
+  const box = $("dreieckBox");
+  if (!dreieck) { box.classList.add("versteckt"); return; }
+  box.classList.remove("versteckt");
+  const D3 = DREIECKE[dreieck], fl = D3.flach, ms = masse(), eintrag = F.dreiecke.find(d => d.id === dreieck);
+  const lv = ms[fl.senk], lw = ms[fl.waag], sk = 220 / Math.max(lv, lw), w = lw * sk, hh = lv * sk;
+  const x0 = 125, y0 = hh + 30, W = w + 230, H = hh + 72;
+  const farbe = n => css(STRECKEN[STRECKE_FUER_NAME[n]].farbe);
+  const kasten = (x, y, name) => { const g = status(name) === "ges" && !werteZeigen, t = streckenText(name), f = farbe(name);
+    const breite = t.replace(/_/g, "").length * 9.2 + 12;
+    const inhalt = stuecke(t).map(s => s.tief ? `<tspan font-size="12" dy="4">${s.s}</tspan><tspan dy="-4"></tspan>` : s.s).join("");
+    return `<g><rect x="${x - breite / 2}" y="${y - 14}" width="${breite}" height="26" rx="5" fill="${g ? "#fff3b0" : "#fff"}" stroke="${g ? "#f9a825" : f}" stroke-width="${g ? 2.5 : 1.2}"/>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-weight="700" font-size="16" fill="${f}">${inhalt}</text></g>`; };
+  const breiteVon = name => streckenText(name).replace(/_/g, "").length * 9.2 + 12;
+  const rechtN = D3.recht, obenN = fl.oben, rechtsN = fl.rechts;   // rechter Winkel unten links
+  box.innerHTML = `<b>Dreieck ${F.dreiecke.indexOf(eintrag) + 1} – ${D3.titel} – flach herausgenommen:</b>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="rechtwinkliges Dreieck">
+      <polygon points="${x0},${y0} ${x0 + w},${y0} ${x0},${y0 - hh}" fill="rgba(249,168,37,.45)" stroke="#c17900" stroke-width="1.5"/>
+      <line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y0 - hh}" stroke="${farbe(fl.senk)}" stroke-width="5" ${STRECKEN[STRECKE_FUER_NAME[fl.senk]].gestr ? 'stroke-dasharray="9 6"' : ""}/>
+      <line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${farbe(fl.waag)}" stroke-width="5" ${STRECKEN[STRECKE_FUER_NAME[fl.waag]].gestr ? 'stroke-dasharray="9 6"' : ""}/>
+      <line x1="${x0 + w}" y1="${y0}" x2="${x0}" y2="${y0 - hh}" stroke="${farbe(fl.hyp)}" stroke-width="5" ${STRECKEN[STRECKE_FUER_NAME[fl.hyp]].gestr ? 'stroke-dasharray="9 6"' : ""}/>
+      <polyline points="${x0 + 18},${y0} ${x0 + 18},${y0 - 18} ${x0},${y0 - 18}" fill="none" stroke="#1b2430" stroke-width="2"/>
+      <circle cx="${x0 + 9}" cy="${y0 - 9}" r="2.5" fill="#1b2430"/>
+      <text x="${x0 - 8}" y="${y0 + 20}" font-size="14" font-weight="700">${rechtN}</text>
+      <text x="${x0 - 8}" y="${y0 - hh - 10}" font-size="14" font-weight="700">${obenN}</text>
+      <text x="${x0 + w + 6}" y="${y0 + 18}" font-size="14" font-weight="700">${rechtsN}</text>
+      ${kasten(x0 - 10 - breiteVon(fl.senk) / 2, y0 - hh / 2, fl.senk)}
+      ${kasten(x0 + w / 2, y0 + 30, fl.waag)}
+      ${kasten(x0 + w / 2 + 16 + breiteVon(fl.hyp) / 2, y0 - hh / 2 - 6, fl.hyp)}
+    </svg>
+    <div>${D3.text}</div>`;
+}
+
+/* ===================== Bedienfeld ===================== */
+const NAME_LANG = { h_G: "h_G", h_a: "h_a", a: "a" };
+function gegebenZeigen() {
+  const ms = masse();
+  const g = F.gegeben.map(n => `${html(n)} = ${zahl(ms[n])} cm`).join(" &nbsp;und&nbsp; ");
+  const fehlt = F.dreiecke.map(d => `<span class="ges">${html(d.ges)} = ?</span>`).join(" ");
+  $("gegeben").innerHTML = `<b>Aufgabe 10${F.id})</b> &nbsp;Sechseckpyramide. Gegeben: ${g}<br>Gesucht: <b>Oberfläche <i>O</i> = <span class="gF">G</span> + <span class="mF">M</span></b>
+    &nbsp;– dafür fehlen: ${fehlt}`;
+}
+const KNOEPFE = [{ id: "a", name: "Grundkante a", farbe: "--c-a" }, { id: "h", name: "Höhe h", farbe: "--c-h" },
+  { id: "h_a", name: "Seitenhöhe h<sub>a</sub>", farbe: "--c-ha" }, { id: "s", name: "Seitenkante s", farbe: "--c-s" },
+  { id: "h_G", name: "h<sub>G</sub> (Grundfläche)", farbe: "--c-hg" }, { id: "sechs", name: "Sechseck zerlegen", farbe: "--c-g" }];
+function streckenKnoepfe() {
+  const box = $("strecken"); box.innerHTML = "";
+  for (const s of KNOEPFE) { const k = document.createElement("button");
+    k.innerHTML = `<span class="punkt" style="background:var(${s.farbe})"></span><span>${s.name}</span>`;
+    k.classList.toggle("aktiv", zeige[s.id]); k.onclick = () => { zeige[s.id] = !zeige[s.id]; streckenKnoepfe(); }; box.appendChild(k); }
+}
+function dreieckKnoepfe() {
+  const box = $("dreiecke"); box.innerHTML = "";
+  F.dreiecke.forEach((d, i) => { const k = document.createElement("button");
+    k.innerHTML = `△ ${i + 1}: ${DREIECKE[d.id].titel}<br><span class="klein">fehlt: ${html(d.ges)}</span>`;
+    k.classList.toggle("aktiv", dreieck === d.id);
+    k.onclick = () => { dreieckSetzen(dreieck === d.id ? null : d.id, true); }; box.appendChild(k); });
+}
+function dreieckSetzen(id, kamera) {
+  dreieck = id;
+  if (id) { if (P.auf > 0.05 || P.zielAuf > 0) P.zielAuf = 0;
+    if (kamera) { drehenSetzen(false); kam.ziel = { ...DREIECKE[id].ansicht }; } }
+  aktualisieren();
+}
+for (const f of FAELLE) {
+  const k = document.createElement("button"); k.dataset.id = f.id; k.innerHTML = `10${f.id})<span>${f.text}</span>`;
+  k.onclick = () => fallSetzen(f); $("faelle").appendChild(k);
+}
+function fallSetzen(f) { F = f; werteZeigen = false; dreieck = null; aktualisieren(); einpassen(); }
+const ANSICHTEN = [{ name: "Schräg von oben", yaw: -0.35, pitch: 0.32 }, { name: "Von vorne", yaw: 0, pitch: 0.03 },
+  { name: "Von oben", yaw: -0.5, pitch: Math.PI / 2 - 0.001 }, { name: "Von unten", yaw: -0.35, pitch: -0.5 }];
+for (const a of ANSICHTEN) { const k = document.createElement("button"); k.textContent = a.name;
+  k.onclick = () => { drehenSetzen(false); kam.ziel = { yaw: a.yaw, pitch: a.pitch }; }; $("ansichten").appendChild(k); }
+function aktualisieren() {
+  document.querySelectorAll("#faelle button").forEach(k => k.classList.toggle("aktiv", k.dataset.id === F.id));
+  gegebenZeigen(); streckenKnoepfe(); dreieckKnoepfe(); dreieckZeigen(); aufAnzeigen();
+  $("btnWerte").classList.toggle("aktiv", werteZeigen);
+  $("btnWerte").innerHTML = werteZeigen ? "Fehlende Größen: " + F.dreiecke.map(d => `${html(d.ges)} ≈ ${zahl(F.werte[d.ges])}`).join("; ") + " (cm)" : "Fehlende Größen: ? (aufdecken)";
+  $("btnDurch").textContent = `Durchsichtig: ${durchsichtig ? "an" : "aus"}`; $("btnDurch").classList.toggle("aktiv", durchsichtig);
+}
+function aufAnzeigen() {
+  $("aufRegler").value = P.auf; $("aufWert").textContent = `${Math.round(P.auf * 100)} %`;
+  const z = P.zielAuf !== null ? P.zielAuf : (P.auf > 0.5 ? 1 : 0);
+  $("btnAuf").textContent = z >= 0.5 ? "◀ Zuklappen" : "▶ Aufklappen (Netz)";
+}
+function abrollen(ziel) {
+  P.zielAuf = ziel;
+  if (ziel > 0.5 && kam.pitch < 0.9) { drehenSetzen(false); kam.ziel = { yaw: kam.yaw, pitch: 1.1 }; }
+  if (ziel < 0.5 && kam.pitch > 0.6 && !kam.ziel) kam.ziel = { yaw: kam.yaw, pitch: 0.32 };
+  aufAnzeigen();
+}
+function drehenSetzen(w) { drehen = w; $("btnDrehen").textContent = `⟳ Drehen: ${drehen ? "an" : "aus"}`; $("btnDrehen").classList.toggle("aktiv", drehen); }
+$("btnAuf").onclick = () => { const offen = P.zielAuf !== null ? P.zielAuf > 0.5 : P.auf > 0.5; abrollen(offen ? 0 : 1); };
+$("aufRegler").addEventListener("input", e => { P.zielAuf = null; P.auf = parseFloat(e.target.value); aufAnzeigen(); });
+$("btnDrehen").onclick = () => drehenSetzen(!drehen);
+$("btnDurch").onclick = () => { durchsichtig = !durchsichtig; aktualisieren(); };
+$("btnWerte").onclick = () => { werteZeigen = !werteZeigen; aktualisieren(); };
+$("btnPNG").onclick = () => speichern(`aufgabe10${F.id}_sechseckpyramide.png`, $("szene").toDataURL("image/png"));
+$("btnVoll").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnGross").onclick = () => { document.body.classList.toggle("gross"); $("btnGross").classList.toggle("aktiv"); };
+
+/* Drehen, Zoomen */
+const zeiger = new Map(); let pinch = null, bewegt = 0; const cv = $("szene");
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 1) bewegt = 0;
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: kam.zoom }; } });
+cv.addEventListener("pointermove", e => { if (!zeiger.has(e.pointerId)) return;
+  const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2 && pinch) { const [a, b] = [...zeiger.values()]; kam.zoom = klemme(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.4, 3); return; }
+  const dx = e.clientX - alt.x, dy = e.clientY - alt.y; bewegt += Math.abs(dx) + Math.abs(dy);
+  if (bewegt > 6) { cv.classList.add("zieht"); drehenSetzen(false); kam.ziel = null; kam.yaw -= dx * 0.01; kam.pitch = klemme(kam.pitch + dy * 0.01, -1.45, Math.PI / 2 - 0.001); } });
+const loslassen = e => { zeiger.delete(e.pointerId); cv.classList.remove("zieht"); if (zeiger.size < 2) pinch = null; };
+cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
+cv.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = klemme(kam.zoom * Math.exp(-e.deltaY * 0.0012), 0.4, 3); }, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.key !== " ") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); $("btnAuf").click(); }
+  else if (k === "arrowleft") { drehenSetzen(false); kam.yaw += 0.15; } else if (k === "arrowright") { drehenSetzen(false); kam.yaw -= 0.15; }
+  else if (k === "arrowup") kam.pitch = Math.min(Math.PI / 2 - 0.001, kam.pitch + 0.1); else if (k === "arrowdown") kam.pitch = Math.max(-1.45, kam.pitch - 0.1);
+  else if (k === "d") $("btnDurch").click(); else if (k === "r") { kam.zoom = 1; kam.ziel = { yaw: -0.35, pitch: 0.32 }; }
+  else if (k === "g") $("btnGross").click(); else if (k === "f") $("btnVoll").click();
+});
+
+/* ===================== Schritt für Schritt (zum gewählten Fall) ===================== */
+function zustand({ auf = 0, strecken = [], drei = null, durch = false, ansicht = { yaw: -0.35, pitch: 0.32 }, dreh = false }) {
+  return () => { for (const s of Object.keys(zeige)) zeige[s] = strecken.includes(s);
+    dreieck = drei; durchsichtig = durch; P.zielAuf = auf; drehenSetzen(dreh); kam.ziel = dreh ? null : ansicht; aktualisieren(); };
+}
+function schritteFuer(f) {
+  const gg = f.gegeben.map(n => html(n)).join(" und "), alle = ["a", "h", "h_a", "s"];
+  const L = [
+    { text: `Das ist die Sechseckpyramide aus <b>10${f.id})</b>. Gegeben sind ${gg}. Gesucht ist die <b>Oberfläche</b>. Dreh die Pyramide und schau sie dir an.`,
+      tun: zustand({ dreh: true, strecken: ["a"] }) },
+    { text: `Wo ist was? Die <span class="aF">Grundkante a</span> liegt unten, die <span class="hF">Höhe h</span> geht innen senkrecht zur Spitze,
+      die <span class="haF">Seitenhöhe h<sub>a</sub></span> liegt mitten auf einer Seitenfläche, die <span class="sF">Seitenkante s</span> ist die schräge Kante.
+      ${f.egal.length ? `${html(f.egal[0])} wird hier <b>nicht gebraucht</b>.` : ""}`,
+      tun: zustand({ strecken: alle, durch: true, ansicht: { yaw: -0.6, pitch: 0.2 } }) },
+    { text: `Die <span class="gF">Grundfläche</span> ist ein Sechseck aus <b>6 gleichseitigen Dreiecken</b> mit der Seite <i>a</i>.
+      Für jedes Dreieck brauchst du seine Höhe <span class="hgF">h<sub>G</sub></span>.`,
+      tun: zustand({ strecken: ["a", "sechs", "h_G"], durch: true, ansicht: { yaw: -0.5, pitch: 1.2 } }) },
+  ];
+  f.dreiecke.forEach((d, i) => {
+    const D3 = DREIECKE[d.id], hyp = D3.flach.hyp === d.ges;
+    L.push({ text: `<b>Dreieck ${i + 1} – ${D3.titel}:</b> Hier fehlt <span class="ges">${html(d.ges)} = ?</span>
+      ${hyp ? "Gesucht ist die <b>längste</b> Seite → beim Pythagoras wird <b>addiert</b>." : "Gesucht ist eine <b>kurze</b> Seite → beim Pythagoras wird <b>abgezogen</b>."}
+      Rechts siehst du das Dreieck flach.${d.id === "s" && f.id === "b" ? ` <b>Achtung, Falle:</b> <i>s</i> ist die Seitenkante, nicht die Seitenhöhe <i>h</i><sub>a</sub>.` : ""}`,
+      tun: zustand({ strecken: d.id === "G" ? ["sechs"] : [], drei: d.id, ansicht: D3.ansicht }) });
+  });
+  L.push({ text: `Jetzt klappen wir die Pyramide auf. In der Mitte bleibt die <span class="gF">Grundfläche G</span> (Sechseck),
+      außen liegen die <span class="mF">6 Seitendreiecke</span> des Mantels.`,
+    tun: zustand({ auf: 1, strecken: ["a", "sechs"], ansicht: { yaw: -0.4, pitch: 1.1 } }) });
+  L.push({ text: `Jedes Seitendreieck hat die Grundseite <i>a</i> und die Höhe <span class="haF">h<sub>a</sub></span>.
+      Die Grundfläche besteht aus 6 Dreiecken mit Grundseite <i>a</i> und Höhe <span class="hgF">h<sub>G</sub></span>.`,
+    tun: zustand({ auf: 1, strecken: ["a", "sechs", "h_a", "h_G"], ansicht: { yaw: -0.4, pitch: 1.1 } }) });
+  L.push({ text: `Die Oberfläche besteht aus diesen Flächen: <b><i>O</i> = <span class="gF">G</span> + <span class="mF">M</span>
+      = 6 · ½ · <i>a</i> · <i>h</i><sub>G</sub> + 6 · ½ · <i>a</i> · <i>h</i><sub>a</sub></b>.`,
+    tun: zustand({ auf: 1, strecken: ["a", "sechs", "h_a", "h_G"], ansicht: { yaw: -0.4, pitch: 1.1 } }) });
+  return L;
+}
+let SCHRITTE = [], si = 0;
+function schrittZeigen() {
+  $("schrittNr").textContent = `10${F.id}) – Schritt ${si + 1} von ${SCHRITTE.length}`; $("schrittText").innerHTML = SCHRITTE[si].text;
+  SCHRITTE[si].tun(); $("btnZurueck").disabled = si === 0; $("btnWeiter").disabled = si === SCHRITTE.length - 1;
+}
+$("btnSchritt").onclick = () => { SCHRITTE = schritteFuer(F); si = 0; $("schritte").classList.add("an"); schrittZeigen(); };
+$("btnSchrittEnde").onclick = () => $("schritte").classList.remove("an");
+$("btnZurueck").onclick = () => { if (si > 0) { si--; schrittZeigen(); } };
+$("btnWeiter").onclick = () => { if (si < SCHRITTE.length - 1) { si++; schrittZeigen(); } };
+document.querySelectorAll("#faelle button").forEach(k => k.addEventListener("click", () => { if ($("schritte").classList.contains("an")) $("btnSchritt").click(); }));
+
+/* ===================== Start ===================== */
+let tAlt = null;
+function bild(t) {
+  const dt = tAlt === null ? 0 : Math.min(0.05, (t - tAlt) / 1000); tAlt = t;
+  if (P.zielAuf !== null) { const d = P.zielAuf - P.auf, st = dt * 0.32;
+    if (Math.abs(d) <= st) { P.auf = P.zielAuf; P.zielAuf = null; } else P.auf += Math.sign(d) * st; aufAnzeigen(); }
+  if (drehen) kam.yaw -= 0.25 * dt;
+  if (kam.ziel) { let d = kam.ziel.yaw - kam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    kam.yaw += d * 0.08; kam.pitch += (kam.ziel.pitch - kam.pitch) * 0.08;
+    if (Math.abs(d) < 0.002 && Math.abs(kam.ziel.pitch - kam.pitch) < 0.002) { kam.yaw = kam.ziel.yaw; kam.pitch = kam.ziel.pitch; kam.ziel = null; } }
+  zeichne(); requestAnimationFrame(bild);
+}
+aktualisieren(); einpassen(); drehenSetzen(true); requestAnimationFrame(bild);
+</script>
+</body>
+</html>
