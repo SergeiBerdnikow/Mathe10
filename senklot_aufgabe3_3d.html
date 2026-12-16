@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufgabe 3 – Wie schwer ist das Senklot?</title>
+<!--
+  Buch Aufgabe 3: Senklot aus Blei (Doppelkegel: oberer Kegel 7 mm hoch + unterer Kegel 68 mm hoch, Durchmesser 43 mm), 1 cm³ Blei wiegt 11.3 g.
+  3D-Szene (eigene Canvas-3D): Wand mit Senklot (lotrecht/schief), Senklot zerlegen, Maße, Blei einfüllen, Rechenweg Schritt für Schritt.
+  Eine Datei, offline, keine externen Einbindungen. Dezimalpunkt statt Komma.
+-->
+<style>
+  :root {
+    --hg: #ffffff; --flaeche: #f4f6f9; --rand: #d5dbe3; --text: #1b2430; --text2: #5a6675;
+    --akzent: #1f5c99;
+    --c-z: #1e63c4; --c-k: #c77700; --c-g: #c62828; --c-h: #7b1fa2; --c-r: #263238; --c-blei: #3e4652;
+    --schrift: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--flaeche); color: var(--text); font-family: var(--schrift); font-size: 1rem; line-height: 1.4; }
+  body.gross { font-size: 1.25rem; }
+  header { display: flex; align-items: center; gap: .8em; padding: .5em 1em; background: var(--akzent); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.3em; margin: 0; font-weight: 600; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); }
+  main { display: grid; gap: .8em; padding: .8em; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+         grid-template-areas: "szene steuerung" "info steuerung"; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "szene" "steuerung" "info"; } }
+  .karte { background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; padding: .7em; min-width: 0; }
+  .karte h2 { font-size: 1em; margin: .7em 0 .35em; color: var(--text2); font-weight: 600; }
+  .karte h2:first-child { margin-top: 0; }
+  #szeneKarte { grid-area: szene; } #steuerKarte { grid-area: steuerung; } #infoKarte { grid-area: info; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  #szene { height: 66vh; min-height: 340px; cursor: grab; border-radius: 8px; background: linear-gradient(#fbfcfe, #eef2f7); }
+  #szene.zieht { cursor: grabbing; }
+  button { font: inherit; font-size: 1em; padding: .45em .9em; min-height: 2.6em; min-width: 2.6em;
+           border-radius: 8px; border: 1px solid var(--rand); background: var(--hg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button.aktiv { outline: 3px solid var(--akzent); outline-offset: 1px; background: #eef4fb; }
+  .zeile { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+  .regler { display: grid; grid-template-columns: 9.5em minmax(6em, 1fr) 5em; gap: .5em; align-items: center; margin: .35em 0; }
+  .regler input { width: 100%; min-height: 2em; }
+  .regler output { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+  #schritte { margin-bottom: .6em; padding: .6em .8em; border-left: 5px solid var(--akzent); background: #eef4fb; border-radius: 6px; }
+  #schrittTitel { font-size: 1.15em; font-weight: 700; margin: .3em 0 .2em; }
+  #schrittText { font-size: 1.05em; }
+  #schrittPunkte { display: flex; gap: 4px; flex-wrap: wrap; margin-top: .4em; }
+  #schrittPunkte span { width: 1.6em; height: .5em; border-radius: 3px; background: #c9d6e6; cursor: pointer; }
+  #schrittPunkte span.an { background: var(--akzent); }
+  .rechnung { border: 1px solid var(--rand); border-radius: 8px; padding: .3em .6em; background: #fff; }
+  .rz { padding: .35em 0; border-bottom: 1px dashed var(--rand); display: none; }
+  .rz:last-child { border-bottom: none; }
+  .rz.sichtbar { display: block; }
+  .rz.neu { animation: neu 1.2s ease-out; }
+  @keyframes neu { from { background: #fff3b0; } to { background: transparent; } }
+  .rz .titel { font-weight: 700; color: var(--text2); font-size: .9em; }
+  .rz .f { font-size: 1.08em; margin-left: .6em; }
+  .erg { font-weight: 700; color: #b00020; }
+  body.verdeckt .erg { color: transparent; background: #fff3b0; border: 2px dashed #f9a825; border-radius: 5px; cursor: pointer; text-shadow: none; padding: 0 .3em; }
+  body.verdeckt .erg::before { content: "?"; color: #8a6d00; position: absolute; }
+  body.verdeckt .erg { position: relative; }
+  body.verdeckt .erg.offen { color: #b00020; background: transparent; border-color: transparent; }
+  body.verdeckt .erg.offen::before { content: ""; }
+  .falle { margin-top: .5em; padding: .45em .7em; background: #fdecea; border-radius: 6px; border-left: 6px solid #c62828; }
+  .merke { margin-top: .5em; padding: .45em .7em; background: #eaf6ea; border-radius: 6px; border-left: 6px solid #2e7d32; }
+  .antwort { margin-top: .3em; padding: .45em .7em; background: #fff8e1; border-radius: 6px; border-left: 6px solid #f9a825; font-weight: 600; }
+  .begriffe { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: .4em; }
+  .begriffe button { text-align: left; font-weight: 600; }
+  #begriffText { margin-top: .5em; padding: .55em .8em; border-radius: 8px; background: #f6f2ff; border-left: 6px solid #6a4fb3; display: none; }
+  #begriffText.an { display: block; }
+  .klein { color: var(--text2); font-size: .85em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em; font-size: .85em; background: var(--flaeche); }
+  details summary { cursor: pointer; font-weight: 600; }
+  .zF { color: var(--c-z); font-weight: 700; } .kF { color: var(--c-k); font-weight: 700; } .gF { color: var(--c-g); font-weight: 700; }
+  .hF { color: var(--c-h); font-weight: 700; } .rF { color: var(--c-r); font-weight: 700; }
+  #lesung { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aufgabe 3: Wie schwer ist das Senklot?</h1>
+  <button id="btnVerdeckt" title="Ergebnisse verdecken (zum Selbstrechnen)">Ergebnisse: sichtbar</button>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+<main>
+  <section class="karte" id="szeneKarte">
+    <div class="zeile" style="justify-content:space-between; margin-bottom:.4em">
+      <span class="zeile">
+        <button id="btnWand">🧱 An der Wand</button>
+        <button id="btnKoerper">🔍 Senklot genau ansehen</button>
+      </span>
+      <span class="zeile">
+        <button id="btnDrehen">⟳ Drehen: aus</button>
+        <button id="btnDurch" title="Durchsichtig (D)">Durchsichtig: aus</button>
+      </span>
+    </div>
+    <canvas id="szene" aria-label="Senklot in 3D"></canvas>
+    <p class="klein">Drehen: mit Maus oder Finger ziehen · Zoomen: Mausrad oder zwei Finger · <kbd>R</kbd> Ansicht zurücksetzen</p>
+  </section>
+
+  <section class="karte" id="steuerKarte">
+    <div id="schritte">
+      <div class="zeile" style="justify-content:space-between">
+        <b id="schrittNr"></b>
+        <span class="zeile"><button id="btnZurueck">◀ zurück</button><button id="btnWeiter" class="haupt">weiter ▶</button></span>
+      </div>
+      <div id="schrittTitel"></div>
+      <div id="schrittText"></div>
+      <div id="schrittPunkte"></div>
+    </div>
+
+    <h2>Rechenweg</h2>
+    <div class="rechnung" id="rechnung">
+      <div class="rz" data-ab="2"><span class="titel">Gegeben</span><br>
+        <span class="f">Durchmesser <i>d</i> = 43 mm; oberer Kegel <span class="hF"><i>h</i><sub>o</sub> = 7 mm</span>; unterer Kegel <span class="hF"><i>h</i><sub>u</sub> = 68 mm</span></span><br>
+        <span class="f">1 cm³ Blei wiegt 11.3 g. &nbsp; <b>Gesucht:</b> Gewicht (Masse) <i>m</i> in g</span></div>
+      <div class="rz" data-ab="6"><span class="titel">① Radius aus dem Durchmesser</span><br>
+        <span class="f"><span class="rF"><i>r</i></span> = <i>d</i> : 2 = 43 mm : 2 = <span class="erg">21.5 mm</span></span></div>
+      <div class="rz" data-ab="7"><span class="titel">② In cm umrechnen (wegen „1 cm³ wiegt 11.3 g“)</span><br>
+        <span class="f"><i>r</i> = 21.5 mm = <span class="erg">2.15 cm</span>; &nbsp; <i>h</i><sub>o</sub> = 7 mm = <span class="erg">0.7 cm</span>; &nbsp; <i>h</i><sub>u</sub> = 68 mm = <span class="erg">6.8 cm</span></span></div>
+      <div class="rz" data-ab="8"><span class="titel">③ Grundfläche (Kreis) – für beide Kegel gleich</span><br>
+        <span class="f"><span class="gF"><i>G</i></span> = π · <i>r</i>² = π · 2.15² = π · 4.6225 ≈ <span class="erg">14.52 cm²</span></span></div>
+      <div class="rz" data-ab="9"><span class="titel">④ Volumen des <span class="zF">oberen Kegels</span></span><br>
+        <span class="f"><i>V</i><sub>o</sub> = ⅓ · <i>G</i> · <i>h</i><sub>o</sub> = ⅓ · 14.52 · 0.7 ≈ <span class="erg">3.39 cm³</span></span></div>
+      <div class="rz" data-ab="10"><span class="titel">⑤ Volumen des <span class="kF">unteren Kegels</span></span><br>
+        <span class="f"><i>V</i><sub>u</sub> = ⅓ · <i>G</i> · <i>h</i><sub>u</sub> = ⅓ · 14.52 · 6.8 ≈ <span class="erg">32.91 cm³</span></span></div>
+      <div class="rz" data-ab="11"><span class="titel">⑥ Volumen des ganzen Senklots</span><br>
+        <span class="f"><i>V</i> = <i>V</i><sub>o</sub> + <i>V</i><sub>u</sub> = 3.39 + 32.91 = <span class="erg">36.30 cm³</span></span><br>
+        <span class="klein">Profi-Weg: Beide Kegel haben dieselbe G, also geht es auch in einem Schritt: <i>V</i> = ⅓ · 14.52 · (0.7 + 6.8) = ⅓ · 14.52 · 7.5 ≈ 36.30 cm³.</span></div>
+      <div class="rz" data-ab="12"><span class="titel">⑦ Gewicht (Masse)</span><br>
+        <span class="f">1 cm³ → 11.3 g &nbsp;⇒&nbsp; 36.30 cm³ → 36.30 · 11.3 g ≈ <span class="erg">410.2 g</span></span>
+        <div class="antwort">Antwort: Das Senklot wiegt etwa <span class="erg">410 g</span> – also gut 0.4 kg.</div></div>
+      <div class="rz" data-ab="13"><span class="titel">⑧ Probe mit Überschlag</span><br>
+        <span class="f">36 · 11 = 396 &nbsp;→ etwa 400 g. Passt zu 410 g ✓</span><br>
+        <span class="klein">Ohne Zwischenrunden (alles im Taschenrechner): <i>V</i> ≈ 36.31 cm³ und <i>m</i> ≈ 410.2 g – auch richtig.</span></div>
+      <div class="rz sichtbar" id="rzLeer" data-ab="0"><span class="klein">Der Rechenweg baut sich mit „weiter ▶“ Zeile für Zeile auf.</span></div>
+    </div>
+    <div class="zeile" style="margin-top:.5em"><button id="btnAlles">Ganzen Rechenweg zeigen</button></div>
+
+    <h2>Begriffe – antippen</h2>
+    <div class="begriffe" id="begriffe"></div>
+    <div id="begriffText"></div>
+
+    <h2>Selbst ausprobieren</h2>
+    <div class="regler"><label for="rTilt">Wand neigen</label><input type="range" id="rTilt" min="-4" max="4" step="0.1" value="0"><output id="oTilt">0°</output></div>
+    <div class="regler"><label for="rExpl">Zerlegen</label><input type="range" id="rExpl" min="0" max="1" step="0.01" value="0"><output id="oExpl">0 %</output></div>
+    <div class="regler"><label for="rFill">Blei einfüllen</label><input type="range" id="rFill" min="0" max="1" step="0.005" value="0"><output id="oFill">0 %</output></div>
+    <div class="zeile">
+      <button id="btnFuellen" class="haupt">▶ Blei einfüllen</button>
+      <button id="btnMasse">Maße: aus</button>
+      <button id="btnWuerfel">1-cm³-Würfel: aus</button>
+      <button id="btnGeist">Kegel = ⅓ Zylinder: aus</button>
+      <button id="btnPNG">Bild speichern (PNG)</button>
+    </div>
+  </section>
+
+  <section class="karte" id="infoKarte">
+    <details>
+      <summary>Was zeigt diese Animation?</summary>
+      <p>Aufgabe 3 aus dem Buch: Ein Handwerker prüft mit einem <b>Senklot</b>, ob eine Wand <b>lotrecht</b> steht. Das Senklot besteht aus Blei.
+      Es besteht aus zwei Kegeln mit derselben Grundfläche (Durchmesser 43 mm): oben ein flacher <span class="zF">Kegel</span> (7 mm hoch, Spitze nach oben) und unten ein langer <span class="kF">Kegel</span> (68 mm hoch, Spitze nach unten).
+      Die kleine Öse für die Schnur rechnen wir nicht mit. Gesucht ist das Gewicht, wenn 1 cm³ Blei 11.3 g wiegt.</p>
+      <p>Ablauf: Volumen beider Kegel ausrechnen, addieren, dann mal 11.3 g. Ergebnis: etwa 410 g.</p>
+    </details>
+    <p class="klein">Tastatur: <kbd>→</kbd> / <kbd>Leertaste</kbd> weiter · <kbd>←</kbd> zurück · <kbd>D</kbd> durchsichtig · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===================== Hilfsfunktionen ===================== */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fs = px => Math.round(px * (document.body.classList.contains("gross") ? 1.3 : 1));
+function fmt(x, stellen = 2, einheit = "") {           // Dezimalpunkt
+  if (!isFinite(x)) return "–";
+  let s = Math.abs(x).toFixed(stellen); let [ganz, rest] = s.split(".");
+  if (ganz.length >= 5) ganz = ganz.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  s = (x < 0 && Number(s) !== 0 ? "−" : "") + ganz + (rest ? "." + rest : "");
+  return einheit ? s + " " + einheit : s;
+}
+function leinwand(canvas, beiGroesse) {
+  const obj = { canvas, ctx: canvas.getContext("2d"), b: 0, h: 0 };
+  const anpassen = (melden = true) => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    obj.b = Math.max(1, r.width); obj.h = Math.max(1, r.height);
+    canvas.width = Math.round(obj.b * dpr); canvas.height = Math.round(obj.h * dpr);
+    obj.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (melden && beiGroesse) beiGroesse();
+  };
+  anpassen(false); new ResizeObserver(() => anpassen()).observe(canvas); return obj;
+}
+function beschriftung(ctx, text, x, y, { farbe = "#1b2430", groesse = 15, ausrichtung = "center", gelb = false, alpha = 1 } = {}) {
+  if (alpha <= 0.02) return;
+  ctx.save(); ctx.globalAlpha = alpha; const g = fs(groesse);
+  ctx.font = `700 ${g}px ${css("--schrift")}`; const w = ctx.measureText(text).width, pad = 4;
+  const x0 = ausrichtung === "center" ? x - w / 2 : ausrichtung === "right" ? x - w : x;
+  ctx.fillStyle = gelb ? "#fff3b0" : "rgba(255,255,255,.93)"; ctx.strokeStyle = gelb ? "#f9a825" : farbe; ctx.lineWidth = gelb ? 2.5 : 1.2;
+  ctx.beginPath(); const rx = x0 - pad - 2, ry = y - g * 0.62 - pad, rw = w + 2 * pad + 4, rh = g * 1.24 + 2 * pad;
+  ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 5) : ctx.rect(rx, ry, rw, rh); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = farbe; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(text, x0, y); ctx.restore();
+}
+function speichern(name, inhalt) { const a = document.createElement("a"); a.href = inhalt; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const glatt = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const klemme = (x, a, b) => Math.max(a, Math.min(b, x));
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const laenge = a => Math.sqrt(dot(a, a));
+const norm = a => mul(a, 1 / (laenge(a) || 1));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerp3 = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+
+/* ===================== Aufgabe (Einheit: cm) ===================== */
+const R = 2.15, HO = 0.7, HK = 6.8, DICHTE = 11.3;
+const OESE_H = 1.0;                       // Öse auf der oberen Spitze (zählt nicht mit)
+const NAGEL = 4, NAGEL_Y = 22, SCHNUR = 8, WAND_Z = -4;
+const VK = Math.PI * R * R * HK / 3, VO = Math.PI * R * R * HO / 3, VGES = VK + VO;
+/** Volumen bis zur Füllhöhe y (von der Spitze aus gemessen) */
+function volBis(y) {
+  if (y <= HK) { const ry = R * y / HK; return Math.PI * ry * ry * y / 3; }
+  const t = Math.max(0, HK + HO - y) / HO;                 // oben bleibt ein kleiner Kegel leer
+  return VK + VO - VO * t * t * t;
+}
+/** Füllhöhe zu einem Volumenanteil (Bisektion) */
+function hoeheZuAnteil(a) {
+  const ziel = a * VGES; let lo = 0, hi = HK + HO;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (volBis(m) < ziel) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+/* ===================== Zustand ===================== */
+// aktuelle Werte (cur) laufen weich auf die Zielwerte (ziel)
+const ZIEL = { modus: 0, tilt: 0, expl: 0, fill: 0, teile: 0, masse: 0, wuerfel: 0, geist: 0, gZ: 0, gK: 0, hiZ: 0, hiK: 0,
+  abst: 0, kraft: 0, oese: 1, einheitCm: 0, rad: 0 };
+const CUR = Object.assign({}, ZIEL);
+let durchsichtig = false, drehen = false, fuellAnim = null, alleZeilen = false;
+const kam = { yaw: -0.5, pitch: 0.25, zoom: 1 };
+const KAM_WAND = { yaw: -0.55, pitch: 0.22 }, KAM_MESS = { yaw: -1.0, pitch: 0.14 }, KAM_KOERPER = { yaw: -0.45, pitch: 0.28 };
+let kamZiel = null;
+
+/* ===================== Geometrie ===================== */
+const N = 72;
+function wandDaten(t) {
+  const a = t * Math.PI / 180, up = v3(0, Math.cos(a), Math.sin(a)), n = v3(0, -Math.sin(a), Math.cos(a));
+  const fuss = v3(0, 0, WAND_Z), wandPunkt = (x, y) => add(add(fuss, v3(x, 0, 0)), mul(up, y));
+  const nagelWand = wandPunkt(0, NAGEL_Y), nagel = add(nagelWand, mul(n, NAGEL));
+  return { up, n, wandPunkt, nagelWand, nagel, zWand: y => WAND_Z + y * Math.tan(a) };
+}
+/** Lage der Spitze des Senklots (Ursprung der Körper-Koordinaten) */
+function spitzePos() {
+  const W = wandDaten(CUR.tilt);
+  const haengend = v3(W.nagel.x, W.nagel.y - SCHNUR - OESE_H - HK - HO, W.nagel.z);
+  return { W, pos: lerp3(haengend, v3(0, 0, 0), glatt(CUR.modus)) };
+}
+function ring(y, r) { const p = []; for (let i = 0; i < N; i++) { const t = 2 * Math.PI * i / N; p.push(v3(r * Math.cos(t), y, r * Math.sin(t))); } return p; }
+
+/** Flächen eines Körpers (Kegel mit Spitze unten bzw. Zylinder) in lokalen Koordinaten */
+function kegelFlaechen(h, r, art, deckel = true) {
+  const F = [], o = ring(h, r), tip = v3(0, 0, 0);
+  for (let i = 0; i < N; i++) {
+    const a = o[i], b = o[(i + 1) % N], m = mul(add(a, b), 0.5);
+    F.push({ art, pts: [tip, b, a], n: norm(v3(m.x, -r * r / h * 1 / r * r / (r || 1) * 0 + -(r / h) * r, m.z)) });
+  }
+  // korrekte Normale: nach außen und leicht nach unten
+  for (const f of F) { const m = mul(add(f.pts[1], f.pts[2]), 0.5), rad = norm(v3(m.x, 0, m.z)); f.n = norm(v3(rad.x * h, -r, rad.z * h)); }
+  if (deckel) F.push({ art, pts: o.slice().reverse(), n: v3(0, 1, 0), deckel: true });
+  return F;
+}
+/** Kegelstumpf/Kegel von (y0, r0) bis (y1, r1); Radius 0 = Spitze */
+function stumpfFlaechen(y0, r0, y1, r1, art, deckelOben = true, deckelUnten = true) {
+  const F = [], u = ring(y0, r0), o = ring(y1, r1), h = y1 - y0;
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N, m = mul(add(o[i], o[j]), 0.5), rad = norm(v3(m.x || u[i].x, 0, m.z || u[i].z));
+    const n = norm(v3(rad.x * h, -(r1 - r0), rad.z * h));
+    if (r1 < 1e-6) F.push({ art, pts: [u[i], u[j], o[i]], n });
+    else if (r0 < 1e-6) F.push({ art, pts: [u[i], o[j], o[i]], n });
+    else F.push({ art, pts: [u[i], u[j], o[j], o[i]], n }); }
+  if (deckelOben && r1 > 1e-6) F.push({ art, pts: o.slice(), n: v3(0, 1, 0), deckel: true });
+  if (deckelUnten && r0 > 1e-6) F.push({ art, pts: u.slice().reverse(), n: v3(0, -1, 0), deckel: true });
+  return F;
+}
+function zylFlaechen(y0, y1, r, art) {
+  const F = [], u = ring(y0, r), o = ring(y1, r);
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N, m = mul(add(u[i], u[j]), 0.5);
+    F.push({ art, pts: [u[i], u[j], o[j], o[i]], n: norm(v3(m.x, 0, m.z)) }); }
+  F.push({ art, pts: o.slice(), n: v3(0, 1, 0), deckel: true });
+  F.push({ art, pts: u.slice().reverse(), n: v3(0, -1, 0), deckel: true });
+  return F;
+}
+function verschiebe(F, d) { return F.map(f => Object.assign({}, f, { pts: f.pts.map(p => add(p, d)) })); }
+function oeseFlaechen(y0) {                   // kleiner Ring (Torus) in der x-y-Ebene
+  const F = [], Rt = 0.42, rt = 0.11, cy = y0 + 0.45, nu = 20, nv = 8;
+  const pt = (u, v) => v3((Rt + rt * Math.cos(v)) * Math.cos(u), cy + (Rt + rt * Math.cos(v)) * Math.sin(u), rt * Math.sin(v));
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const u0 = 2 * Math.PI * i / nu, u1 = 2 * Math.PI * (i + 1) / nu, w0 = 2 * Math.PI * j / nv, w1 = 2 * Math.PI * (j + 1) / nv;
+    const um = (u0 + u1) / 2, wm = (w0 + w1) / 2;
+    F.push({ art: "O", pts: [pt(u0, w0), pt(u1, w0), pt(u1, w1), pt(u0, w1)], n: v3(Math.cos(wm) * Math.cos(um), Math.cos(wm) * Math.sin(um), Math.sin(wm)) });
+  }
+  // Hals zwischen Zylinder und Ring
+  F.push(...zylFlaechen(y0, cy - Rt + 0.02, 0.12, "O").filter(f => !f.deckel));
+  return F;
+}
+function senklotBauen() {
+  const { W, pos } = spitzePos(), ex = CUR.expl * 2.2;
+  const flaechen = [];
+  const add3 = (F, alpha) => { for (const f of F) flaechen.push(Object.assign({}, f, { pts: f.pts.map(p => add(p, pos)), alpha })); };
+  const durch = durchsichtig || CUR.fill > 0.001 || CUR.geist > 0.05 ? 0.28 : 1;
+  add3(kegelFlaechen(HK, R, "K", CUR.expl > 0.01), durch);
+  add3(stumpfFlaechen(HK + ex, R, HK + HO + ex, 0, "Z"), durch);
+  if (CUR.oese > 0.05) add3(oeseFlaechen(HK + HO + ex - 0.05), CUR.oese);
+  // Blei einfüllen (dunkles Blei innen, minimal kleiner)
+  if (CUR.fill > 0.001) {
+    const hF = hoeheZuAnteil(CUR.fill), s = 0.985;
+    const hk = Math.min(hF, HK); add3(kegelFlaechen(hk, R * s * hk / HK, "B"), 1);
+    if (hF > HK) add3(stumpfFlaechen(HK + ex + 0.01, R * s, hF + ex, R * s * Math.max(0, HK + HO - hF) / HO, "B"), 1);
+  }
+  if (CUR.wuerfel > 0.02) {
+    const x0 = -R - 3.2, y0 = 0, z0 = -0.5, c = [];
+    for (const [x, y, z] of [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]]) c.push(add(pos, v3(x0 + x, y0 + y, z0 + z)));
+    const quad = (a, b, cc, d, n) => flaechen.push({ art: "W", pts: [c[a], c[b], c[cc], c[d]], n, alpha: CUR.wuerfel });
+    quad(0, 3, 2, 1, v3(0, 0, -1)); quad(4, 5, 6, 7, v3(0, 0, 1)); quad(0, 4, 7, 3, v3(-1, 0, 0));
+    quad(1, 2, 6, 5, v3(1, 0, 0)); quad(3, 7, 6, 2, v3(0, 1, 0)); quad(0, 1, 5, 4, v3(0, -1, 0));
+  }
+  return { W, pos, ex, flaechen };
+}
+
+/* ===================== Kamera ===================== */
+const szene = leinwand($("szene"), () => {});
+let D = 90;
+function kamDaten() {
+  const cy = Math.cos(kam.yaw), sy = Math.sin(kam.yaw), cp = Math.cos(kam.pitch), sp = Math.sin(kam.pitch);
+  const m = glatt(CUR.modus);
+  const pivot = lerp3(v3(0, 13, -1), v3(CUR.wuerfel > 0.3 ? -1.2 : 0, 4.2 + CUR.expl * 1.1, 0), m);
+  const hoeheWelt = lerp(29, 11.5 + CUR.expl * 2, m);
+  const S = Math.min(szene.h / hoeheWelt, szene.b / (hoeheWelt * 1.15));
+  D = lerp(110, 50, m);
+  return { cy, sy, cp, sp, pivot, S };
+}
+function drehe(p, k) { const x1 = k.cy * p.x + k.sy * p.z, z1 = -k.sy * p.x + k.cy * p.z; return v3(x1, k.cp * p.y - k.sp * z1, k.sp * p.y + k.cp * z1); }
+function proj(p, k) { const q = drehe(sub(p, k.pivot), k), f = D / (D - q.z), s = k.S * kam.zoom; return { x: szene.b / 2 + s * f * q.x, y: szene.h * 0.5 - s * f * q.y, z: q.z }; }
+function zurKamera(n, p, k) { const nk = drehe(n, k), pk = drehe(sub(p, k.pivot), k); return dot(nk, v3(-pk.x, -pk.y, D - pk.z)) > 0; }
+
+/* ===================== Zeichnen ===================== */
+const LICHT = norm(v3(-0.5, 0.8, 0.6));
+const BASIS = { K: [150, 156, 166], Z: [150, 156, 166], O: [120, 124, 132], B: [62, 70, 82], W: [80, 88, 100] };
+const TEIL = { K: [240, 178, 80], Z: [110, 160, 230] };
+function farbe(f, vorn) {
+  let b = BASIS[f.art];
+  if (TEIL[f.art]) { const t = CUR.teile; b = b.map((x, i) => lerp(x, TEIL[f.art][i], t)); }
+  const hi = f.art === "K" ? CUR.hiK : f.art === "Z" ? CUR.hiZ : 0;
+  if (hi > 0.01) { const z = TEIL[f.art]; b = b.map((x, i) => lerp(x, z[i] * 1.05, hi * 0.6)); }
+  const d = Math.abs(dot(f.n, LICHT)), l = 0.62 + 0.38 * d + (vorn ? 0 : -0.15);
+  let spec = 0; if (f.art !== "B" && vorn) spec = Math.pow(Math.max(0, dot(f.n, norm(v3(-0.2, 0.4, 1)))), 12) * 50;
+  const a = f.alpha ?? 1;
+  return `rgba(${Math.min(255, Math.round(b[0] * l + spec))},${Math.min(255, Math.round(b[1] * l + spec))},${Math.min(255, Math.round(b[2] * l + spec))},${a})`;
+}
+function linie(ctx, a, c, farbe, breite, gestrichelt) {
+  ctx.save(); ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = "round"; if (gestrichelt) ctx.setLineDash([7, 6]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.restore();
+}
+function polygon(ctx, pts, fill, stroke, lw = 1) {
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function pfeilSpitze(ctx, von, nach, farbe, g = 10) {
+  const w = Math.atan2(nach.y - von.y, nach.x - von.x); ctx.save(); ctx.fillStyle = farbe; ctx.beginPath();
+  ctx.moveTo(nach.x, nach.y); ctx.lineTo(nach.x - g * Math.cos(w - 0.4), nach.y - g * Math.sin(w - 0.4));
+  ctx.lineTo(nach.x - g * Math.cos(w + 0.4), nach.y - g * Math.sin(w + 0.4)); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+/** Maßpfeil zwischen zwei 3D-Punkten mit Beschriftung */
+function masspfeil(ctx, k, A, B, text, farbe, alpha, versatz = { x: 0, y: 0 }) {
+  if (alpha < 0.02) return;
+  const a = proj(A, k), b = proj(B, k);
+  ctx.save(); ctx.globalAlpha = alpha; linie(ctx, a, b, farbe, 2.4); pfeilSpitze(ctx, b, a, farbe, fs(11)); pfeilSpitze(ctx, a, b, farbe, fs(11)); ctx.restore();
+  beschriftung(ctx, text, (a.x + b.x) / 2 + versatz.x, (a.y + b.y) / 2 + versatz.y, { farbe, alpha });
+}
+function wandZeichnen(ctx, k, W, alpha) {
+  if (alpha < 0.02) return;
+  ctx.save(); ctx.globalAlpha = alpha;
+  // Boden
+  const bo = [v3(-16, 0, WAND_Z), v3(16, 0, WAND_Z), v3(16, 0, 12), v3(-16, 0, 12)].map(p => proj(p, k));
+  polygon(ctx, bo, "#ece4d4", "#d9ccb4");
+  ctx.strokeStyle = "#ddd2bd"; ctx.lineWidth = 1;
+  for (let z = WAND_Z + 4; z < 12; z += 4) { const a = proj(v3(-16, 0, z), k), b = proj(v3(16, 0, z), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  // Wand (Ziegel, verputzt)
+  const H = 27, Bw = 15, ecken = [W.wandPunkt(-Bw, 0), W.wandPunkt(Bw, 0), W.wandPunkt(Bw, H), W.wandPunkt(-Bw, H)].map(p => proj(p, k));
+  polygon(ctx, ecken, "#e9d9c9", "#b8a28c", 1.5);
+  ctx.strokeStyle = "rgba(160,120,95,.45)"; ctx.lineWidth = 1;
+  const reihe = 3.4, lang = 8;
+  for (let i = 1; i * reihe < H; i++) { const y = i * reihe; const a = proj(W.wandPunkt(-Bw, y), k), b = proj(W.wandPunkt(Bw, y), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let i = 0; i * reihe < H; i++) {
+    const y0 = i * reihe, y1 = Math.min(H, y0 + reihe), off = (i % 2) * lang / 2;
+    for (let x = -Bw + off; x < Bw; x += lang) { if (x <= -Bw) continue; const a = proj(W.wandPunkt(x, y0), k), b = proj(W.wandPunkt(x, y1), k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  }
+  // Wandstärke oben (Kante)
+  const t1 = W.wandPunkt(-Bw, H), t2 = W.wandPunkt(Bw, H), hinten = mul(W.n, -3);
+  polygon(ctx, [t1, t2, add(t2, hinten), add(t1, hinten)].map(p => proj(p, k)), "#d8c4ae", "#b8a28c");
+  // Nagel / Halter
+  const nw = proj(W.nagelWand, k), na = proj(W.nagel, k);
+  linie(ctx, nw, na, "#6b6f76", fs(5)); ctx.fillStyle = "#4b4f56"; ctx.beginPath(); ctx.arc(na.x, na.y, fs(4.5), 0, 7); ctx.fill();
+  ctx.restore();
+}
+function zeichne() {
+  const { ctx, b, h } = szene, k = kamDaten();
+  ctx.clearRect(0, 0, b, h);
+  const S = senklotBauen(), wandAlpha = 1 - glatt(CUR.modus * 1.6);
+  wandZeichnen(ctx, k, S.W, wandAlpha);
+  // Schnur
+  const schnurOben = proj(S.W.nagel, k), schnurUnten = proj(add(S.pos, v3(0, HK + HO + OESE_H - 0.17 + S.ex, 0)), k);
+  if (wandAlpha > 0.02) { ctx.save(); ctx.globalAlpha = wandAlpha; linie(ctx, schnurOben, schnurUnten, "#8a5a2b", 2); ctx.restore(); }
+  // Geist-Zylinder hinter dem Kegel (Rückseite)
+  geist(ctx, k, S, false);
+  // Flächen sortieren und zeichnen
+  const liste = [];
+  for (const f of S.flaechen) {
+    const sp = mul(f.pts.reduce((q, p) => add(q, p), v3(0, 0, 0)), 1 / f.pts.length), vorn = zurKamera(f.n, sp, k);
+    if (!vorn && (f.alpha ?? 1) >= 0.99) continue;
+    liste.push({ f, vorn, z: drehe(sub(sp, k.pivot), k).z, pr: f.pts.map(p => proj(p, k)) });
+  }
+  liste.sort((a, c) => a.z - c.z);
+  for (const e of liste) {
+    const fa = farbe(e.f, e.vorn); polygon(ctx, e.pr, fa, null);
+    if ((e.f.alpha ?? 1) >= 0.99) { ctx.strokeStyle = fa; ctx.lineWidth = 0.8; ctx.stroke(); }
+  }
+  umrisse(ctx, k, S);
+  geist(ctx, k, S, true);
+  grundflaechen(ctx, k, S);
+  extras(ctx, k, S);
+}
+function umrisse(ctx, k, S) {
+  const kreisLinie = (y, farbe, lw, alpha) => { const p = ring(y, R).map(q => proj(add(q, S.pos), k)); ctx.save(); ctx.globalAlpha = alpha; polygon(ctx, p, null, farbe, lw); ctx.restore(); };
+  const a = durchsichtig || CUR.fill > 0.001 || CUR.geist > 0.05 ? 0.9 : 0.35;
+  kreisLinie(HK, "#30363f", 1.3, a); kreisLinie(HK + S.ex, "#30363f", 1.3, a);
+  if (CUR.fill > 0.001) {        // Füllstand-Linie
+    const hF = hoeheZuAnteil(CUR.fill), y = hF <= HK ? hF : hF + S.ex, r = hF <= HK ? R * hF / HK : R * (HK + HO - hF) / HO;
+    if (CUR.fill < 0.999) { const p = ring(y, r).map(q => proj(add(q, S.pos), k)); polygon(ctx, p, "rgba(95,105,120,.85)", "#1b2430", 1.4); }
+  }
+}
+function geist(ctx, k, S, vorne) {
+  const a = CUR.geist; if (a < 0.02) return;
+  const u = ring(0, R).map(q => add(q, S.pos)), o = ring(HK, R).map(q => add(q, S.pos));
+  ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([6, 5]); ctx.strokeStyle = "#1e63c4"; ctx.lineWidth = 1.8;
+  const pu = u.map(p => proj(p, k)), po = o.map(p => proj(p, k));
+  if (!vorne) { ctx.fillStyle = "rgba(110,160,230,.10)"; polygon(ctx, pu, "rgba(110,160,230,.16)", "#1e63c4", 1.8); }
+  else {
+    polygon(ctx, po, null, "#1e63c4", 1.8);
+    // seitliche Umrisslinien (links/rechts im Bild)
+    let iL = 0, iR = 0; pu.forEach((p, i) => { if (p.x < pu[iL].x) iL = i; if (p.x > pu[iR].x) iR = i; });
+    linie(ctx, pu[iL], po[iL], "#1e63c4", 1.8, true); linie(ctx, pu[iR], po[iR], "#1e63c4", 1.8, true);
+    const t = proj(add(S.pos, v3(R + 0.3, HK * 0.35, 0)), k);
+    beschriftung(ctx, "Zylinder mit gleicher G und h", pu[iL].x - fs(8), t.y, { farbe: "#1e63c4", ausrichtung: "right", alpha: a, groesse: 13 });
+    beschriftung(ctx, "Kegel passt 3-mal hinein → ⅓", pu[iL].x - fs(8), t.y + fs(26), { farbe: "#1e63c4", ausrichtung: "right", alpha: a, groesse: 13 });
+  }
+  ctx.restore();
+}
+function grundflaechen(ctx, k, S) {
+  const rot = css("--c-g");
+  const scheibe = (y, alpha, text, seite) => {
+    if (alpha < 0.02) return;
+    const p = ring(y, R).map(q => proj(add(q, S.pos), k));
+    ctx.save(); ctx.globalAlpha = alpha; polygon(ctx, p, "rgba(220,60,60,.30)", rot, 2.5); ctx.restore();
+    const m = proj(add(S.pos, v3(-R * 0.9, y, 0)), k);
+    beschriftung(ctx, text, m.x - fs(seite), m.y, { farbe: rot, ausrichtung: "right", alpha });
+  };
+  scheibe(HK + S.ex, CUR.gZ, "G des oberen Kegels (liegt unten)", 18);
+  scheibe(HK, CUR.gK, "G des unteren Kegels (liegt oben)", 18);
+}
+function extras(ctx, k, S) {
+  const P = S.pos, ex = S.ex, mA = CUR.masse, cm = CUR.einheitCm > 0.5;
+  // Maße
+  if (mA > 0.02) {
+    const x = R + 0.9;
+    masspfeil(ctx, k, add(P, v3(x, 0, 0)), add(P, v3(x, HK, 0)), cm ? "Höhe unten: 6.8 cm" : "Höhe unten: 68 mm", css("--c-h"), mA, { x: fs(78), y: 0 });
+    masspfeil(ctx, k, add(P, v3(x, HK + ex, 0)), add(P, v3(x, HK + HO + ex, 0)), cm ? "Höhe oben: 0.7 cm" : "Höhe oben: 7 mm", css("--c-h"), mA, { x: fs(84), y: -fs(4) });
+    const yd = HK + HO + ex + 1.6;
+    masspfeil(ctx, k, add(P, v3(-R, yd, 0)), add(P, v3(R, yd, 0)), "d = 43 mm", css("--c-r"), mA * (1 - CUR.rad * 0.6), { x: 0, y: -fs(18) });
+    // Hilfslinien
+    ctx.save(); ctx.globalAlpha = mA * 0.6;
+    linie(ctx, proj(add(P, v3(-R, HK + ex, 0)), k), proj(add(P, v3(-R, yd + 0.3, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(R, HK + ex, 0)), k), proj(add(P, v3(R, yd + 0.3, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(0, 0, 0)), k), proj(add(P, v3(x + 0.3, 0, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(0, HK + HO + ex, 0)), k), proj(add(P, v3(x + 0.3, HK + HO + ex, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(R, HK, 0)), k), proj(add(P, v3(x + 0.3, HK, 0)), k), "#666", 1, true);
+    ctx.restore();
+  }
+  // Radius auf der Grundfläche zwischen den Kegeln
+  if (CUR.rad > 0.02) {
+    const y = HK + 0.01, M = proj(add(P, v3(0, y, 0)), k), Rp = proj(add(P, v3(0, y, R)), k);
+    ctx.save(); ctx.globalAlpha = CUR.rad; linie(ctx, M, Rp, css("--c-r"), 3.5); ctx.fillStyle = css("--c-r"); ctx.beginPath(); ctx.arc(M.x, M.y, 4, 0, 7); ctx.fill(); ctx.restore();
+    beschriftung(ctx, cm ? "r = 2.15 cm" : "r = 21.5 mm", (M.x + Rp.x) / 2 + fs(40), (M.y + Rp.y) / 2 + fs(16), { farbe: css("--c-r"), alpha: CUR.rad, gelb: true });
+  }
+  // Teile benennen
+  const teilA = CUR.teile * (1 - Math.max(CUR.gZ, CUR.gK, CUR.geist));
+  if (teilA > 0.02) {
+    const zl = proj(add(P, v3(-R * 0.6 - 0.4, HK + HO / 2 + ex, 0)), k), kl = proj(add(P, v3(-R * 0.55 - 0.5, HK * 0.45, 0)), k);
+    beschriftung(ctx, "oberer Kegel", zl.x - fs(10), zl.y, { farbe: css("--c-z"), ausrichtung: "right", alpha: teilA, groesse: 16 });
+    beschriftung(ctx, "unterer Kegel", kl.x - fs(10), kl.y, { farbe: css("--c-k"), ausrichtung: "right", alpha: teilA, groesse: 16 });
+    if (CUR.oese > 0.1 && CUR.expl > 0.3) { const ol = proj(add(P, v3(0.6, HK + HO + ex + 0.5, 0)), k);
+      beschriftung(ctx, "Öse: zählt nicht mit", ol.x + fs(8), ol.y, { farbe: "#5a6675", ausrichtung: "left", alpha: teilA * CUR.oese, groesse: 12 }); }
+  }
+  // Würfel
+  if (CUR.wuerfel > 0.02) {
+    const w = proj(add(P, v3(-R - 2.7, 1.5, 0)), k);
+    beschriftung(ctx, "1 cm³ Blei", w.x, w.y - fs(12), { farbe: "#1b2430", alpha: CUR.wuerfel, groesse: 13 });
+    beschriftung(ctx, "wiegt 11.3 g", w.x, w.y + fs(14), { farbe: "#1b2430", alpha: CUR.wuerfel, groesse: 13 });
+  }
+  // Füllanzeige
+  if (CUR.fill > 0.001) {
+    const V = CUR.fill * VGES, m = V * DICHTE;
+    ctx.save(); const g = fs(16), x = 12, y = 12, bw = fs(250), bh = fs(80);
+    ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.strokeStyle = "#3e4652"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw, bh, 8) : ctx.rect(x, y, bw, bh); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#1b2430"; ctx.font = `700 ${g}px ${css("--schrift")}`; ctx.textBaseline = "top";
+    ctx.fillText(`Blei eingefüllt: ${fmt(V, 1)} cm³`, x + 10, y + 10);
+    ctx.fillText(`wiegt: ${fmt(V, 1)} · 11.3 g ≈ ${fmt(m, 0)} g`, x + 10, y + 10 + g * 1.35);
+    ctx.fillStyle = "#e3e7ec"; ctx.fillRect(x + 10, y + bh - fs(16), bw - 20, fs(8));
+    ctx.fillStyle = "#3e4652"; ctx.fillRect(x + 10, y + bh - fs(16), (bw - 20) * CUR.fill, fs(8));
+    ctx.restore();
+  }
+  // Wand: Schwerkraft und Abstände
+  const wa = 1 - glatt(CUR.modus * 1.6);
+  if (wa > 0.02 && CUR.kraft > 0.02) {
+    const a = proj(add(P, v3(0, -0.4, 0)), k), b = proj(add(P, v3(0, -4.2, 0)), k);
+    ctx.save(); ctx.globalAlpha = wa * CUR.kraft; linie(ctx, a, b, "#2e7d32", 4); pfeilSpitze(ctx, a, b, "#2e7d32", fs(14)); ctx.restore();
+    beschriftung(ctx, "Schwerkraft: genau nach unten", b.x + fs(10), b.y - fs(6), { farbe: "#2e7d32", ausrichtung: "left", alpha: wa * CUR.kraft, groesse: 14 });
+  }
+  if (wa > 0.02 && CUR.abst > 0.02) {
+    const W = S.W, yO = W.nagel.y - 2, yU = P.y + 0.15;
+    const dO = W.nagel.z - W.zWand(yO), dU = P.z - W.zWand(yU);
+    const zeig = (y, d, text) => {
+      const A = v3(P.x, y, W.zWand(y)), B = v3(P.x, y, P.z);
+      masspfeil(ctx, k, A, B, `${text} ${fmt(d, 1)} cm`, "#c62828", wa * CUR.abst, { x: -fs(80), y: 0 });
+    };
+    zeig(yO, dO, "oben:"); zeig(yU, dU, "unten:");
+    const gleich = Math.abs(dO - dU) < 0.05;
+    ctx.save(); ctx.globalAlpha = wa * CUR.abst; const g = fs(17);
+    ctx.font = `700 ${g}px ${css("--schrift")}`; const txt = gleich ? "Abstand oben = unten → die Wand ist lotrecht ✓" : "Abstand oben ≠ unten → die Wand steht schief ✗";
+    const w = ctx.measureText(txt).width + 24; ctx.fillStyle = gleich ? "#e6f4e6" : "#fdecea"; ctx.strokeStyle = gleich ? "#2e7d32" : "#c62828"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(12, 12, w, g * 2, 8) : ctx.rect(12, 12, w, g * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = gleich ? "#1b5e20" : "#8e1b1b"; ctx.textBaseline = "middle"; ctx.fillText(txt, 24, 12 + g); ctx.restore();
+  }
+}
+
+/* ===================== Schritte ===================== */
+const BASISZUSTAND = { modus: 0, tilt: 0, expl: 0, fill: 0, teile: 0, masse: 0, wuerfel: 0, geist: 0, gZ: 0, gK: 0, hiZ: 0, hiK: 0, abst: 0, kraft: 0, oese: 1, einheitCm: 0, rad: 0 };
+const SCHRITTE = [
+  { titel: "Worum geht es?", z: { modus: 0 }, kam: KAM_WAND,
+    text: "Ein Handwerker will wissen, ob eine Wand <b>lotrecht</b> steht. Dazu hängt er ein <b>Senklot</b> an einer Schnur vor die Wand. Ein Senklot ist ein schweres Gewicht aus Blei mit einer Spitze unten." },
+  { titel: "Begriff: lotrecht", z: { modus: 0, kraft: 1, tilt: 3.5, abst: 1 }, kam: KAM_MESS,
+    text: "Die Schwerkraft zieht das Senklot <b>genau nach unten</b>. Die Schnur zeigt deshalb immer genau senkrecht nach unten – das nennt man <b>lotrecht</b>.<br>Hier steht die Wand schief: Der Abstand zwischen Wand und Schnur ist oben und unten <b>verschieden</b>." },
+  { titel: "So prüft der Handwerker", z: { modus: 0, kraft: 1, tilt: 0, abst: 1 }, kam: KAM_MESS,
+    text: "Jetzt ist der Abstand oben und unten <b>gleich</b>: Die Wand ist lotrecht. ✓<br>Damit das Senklot ruhig hängt und nicht pendelt, ist es aus schwerem <b>Blei</b>. Aber <b>wie schwer</b> ist es? Das ist die Frage von Aufgabe 3." },
+  { titel: "Das Senklot genau ansehen", z: { modus: 1 }, kam: KAM_KOERPER,
+    text: "Wir holen das Senklot heran. Dreh es mit dem Finger! Was für ein Körper ist das?" },
+  { titel: "Zerlegen: zwei Kegel", z: { modus: 1, expl: 1, teile: 1, oese: 1 }, kam: KAM_KOERPER,
+    text: "Das Senklot besteht aus <b>zwei Kegeln</b>, die mit ihren Grundflächen aneinanderkleben (ein <b>Doppelkegel</b>): oben ein flacher <span class='zF'>Kegel</span> mit der Spitze nach oben, unten ein langer <span class='kF'>Kegel</span> mit der Spitze nach unten.<br>Die kleine Öse für die Schnur ist winzig – die rechnen wir nicht mit." },
+  { titel: "Die Maße aus dem Buch", z: { modus: 1, expl: 1, teile: 1, masse: 1, oese: 0 }, kam: KAM_KOERPER,
+    text: "Im Bild stehen drei Maße: Der <b>Durchmesser</b> <i>d</i> = 43 mm gilt für beide Kegel. Der obere Kegel ist <span class='hF'>7 mm</span> hoch, der untere <span class='hF'>68 mm</span>. → Zeile „Gegeben“ im Rechenweg." },
+  { titel: "① Radius: Durchmesser halbieren", z: { modus: 1, expl: 1, teile: 1, masse: 1, rad: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.62 },
+    text: "Für die Kreisfläche brauchen wir den <b>Radius</b> <i>r</i>: Das ist der Abstand von der Mitte zum Rand, also der halbe Durchmesser.<br><i>r</i> = 43 mm : 2 = 21.5 mm.<div class='falle'><b>Achtung, Falle:</b> Wer mit 43 statt 21.5 rechnet, bekommt ein 4-mal zu großes Ergebnis!</div>" },
+  { titel: "② Alles in cm umrechnen", z: { modus: 1, expl: 1, teile: 1, masse: 1, rad: 1, wuerfel: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
+    text: "Im Text steht: <b>1 cm³ Blei wiegt 11.3 g</b>. Links siehst du so einen Würfel in echter Größe zum Senklot. Damit das Volumen in cm³ herauskommt, rechnen wir in <b>cm</b>: 10 mm = 1 cm, also durch 10 teilen.<div class='falle'><b>Achtung, Falle:</b> Wer in mm rechnet, bekommt mm³. Dann muss man durch 1000 teilen (1 cm³ = 1000 mm³).</div>" },
+  { titel: "③ Die Grundfläche G", z: { modus: 1, expl: 1, teile: 1, rad: 1, gZ: 1, gK: 1, einheitCm: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.55 },
+    text: "Beide Kegel haben dieselbe <span class='gF'>Grundfläche G</span>: den Kreis in der Mitte mit <i>r</i> = 2.15 cm.<br><i>G</i> = π · <i>r</i>² = π · 2.15 · 2.15 ≈ 14.52 cm².<div class='falle'><b>Achtung:</b> Die Grundfläche liegt nicht immer unten! Beim unteren Kegel ist sie <b>oben</b>, beim oberen Kegel <b>unten</b>. Die Höhe misst man immer von der Spitze bis zur Grundfläche.</div>" },
+  { titel: "④ Volumen des oberen Kegels", z: { modus: 1, expl: 1, teile: 0.35, hiZ: 1, masse: 1, gZ: 1, einheitCm: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.1 },
+    text: "Volumen heißt: Wie viel Blei passt hinein?<br>Für jeden Kegel gilt: <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>.<br><span class='zF'>Oberer Kegel</span>: <i>V</i><sub>o</sub> = ⅓ · 14.52 · 0.7 ≈ 3.39 cm³. Der flache Kegel ist ganz leicht!" },
+  { titel: "⑤ Volumen des unteren Kegels", z: { modus: 1, expl: 1, teile: 0.35, hiK: 1, masse: 1, gK: 1, geist: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
+    text: "<span class='kF'>Unterer Kegel</span>: gleiche Formel <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>. Das ⅓ kommt daher: Ein Zylinder mit gleicher Grundfläche und Höhe (blau gestrichelt) ist genau 3-mal so groß wie der Kegel.<br><i>V</i><sub>u</sub> = ⅓ · 14.52 · 6.8 ≈ 32.91 cm³." },
+  { titel: "⑥ Zusammensetzen und Blei einfüllen", z: { modus: 1, expl: 0, teile: 0, oese: 0, wuerfel: 1 }, kam: KAM_KOERPER, fuellen: true,
+    text: "Wir setzen die Kegel wieder zusammen und „gießen“ Blei hinein. Oben links zählt die Animation mit.<br><i>V</i> = <i>V</i><sub>o</sub> + <i>V</i><sub>u</sub> = 3.39 + 32.91 = 36.30 cm³.<br><span class='klein'>Profi: gleiche G, also auch <i>V</i> = ⅓ · 14.52 · (0.7 + 6.8) ≈ 36.30 cm³.</span>" },
+  { titel: "⑦ Vom Volumen zum Gewicht", z: { modus: 1, fill: 1, wuerfel: 1, oese: 0 }, kam: KAM_KOERPER,
+    text: "Jeder Würfel mit 1 cm³ wiegt 11.3 g. Ins Senklot passen etwa 36 solcher Würfel.<br><i>m</i> = 36.30 · 11.3 g ≈ 410.2 g ≈ <b>410 g</b>.<div class='merke'><b>Antwortsatz:</b> Das Senklot wiegt etwa 410 g – gut 0.4 kg, so viel wie ein Glas Marmelade.</div>" },
+  { titel: "⑧ Probe: Passt das?", z: { modus: 0, tilt: 0, kraft: 1, abst: 1 }, kam: KAM_MESS,
+    text: "Überschlag: 36 · 11 = 396, also rund 400 g – passt.<br>Gut 0.4 kg sind schwer genug, damit die Schnur ruhig und genau lotrecht hängt. 🎉" },
+];
+let schritt = 0;
+function schrittZeigen(neu = true) {
+  const s = SCHRITTE[schritt];
+  Object.assign(ZIEL, BASISZUSTAND, s.z);
+  if (!s.fuellen) fuellAnim = null;
+  if (s.fuellen) { ZIEL.fill = 0; CUR.fill = 0; fuellAnim = { t: -0.8 }; }
+  kamZiel = Object.assign({}, s.kam); kam.zoom = 1;
+  $("schrittNr").textContent = `Schritt ${schritt + 1} von ${SCHRITTE.length}`;
+  $("schrittTitel").textContent = s.titel; $("schrittText").innerHTML = s.text;
+  $("btnZurueck").disabled = schritt === 0; $("btnWeiter").disabled = schritt === SCHRITTE.length - 1;
+  [...$("schrittPunkte").children].forEach((e, i) => e.classList.toggle("an", i <= schritt));
+  rechnungZeigen(neu);
+  bedienungAbgleichen();
+}
+function rechnungZeigen(neu) {
+  const sichtbar = alleZeilen ? 99 : schritt + 1;
+  let irgend = false;
+  document.querySelectorAll(".rz[data-ab]").forEach(e => {
+    const ab = +e.dataset.ab; if (ab === 0) return;
+    const war = e.classList.contains("sichtbar"), an = ab <= sichtbar; e.classList.toggle("sichtbar", an); if (an) irgend = true;
+    if (an && !war && neu) { e.classList.remove("neu"); void e.offsetWidth; e.classList.add("neu"); }
+  });
+  $("rzLeer").classList.toggle("sichtbar", !irgend);
+}
+SCHRITTE.forEach((s, i) => { const d = document.createElement("span"); d.title = s.titel; d.onclick = () => { schritt = i; schrittZeigen(); }; $("schrittPunkte").appendChild(d); });
+$("btnWeiter").onclick = () => { if (schritt < SCHRITTE.length - 1) { schritt++; schrittZeigen(); } };
+$("btnZurueck").onclick = () => { if (schritt > 0) { schritt--; schrittZeigen(); } };
+$("btnAlles").onclick = () => { alleZeilen = !alleZeilen; $("btnAlles").textContent = alleZeilen ? "Rechenweg nur bis zum Schritt" : "Ganzen Rechenweg zeigen"; rechnungZeigen(true); };
+
+/* ===================== Begriffe ===================== */
+const BEGRIFFE = [
+  { name: "Senklot", schritt: 0, text: "Ein <b>Senklot</b> (auch Lot oder Bleilot) ist ein schweres Gewicht an einer Schnur. Es hat unten eine Spitze. Handwerker prüfen damit, ob etwas genau senkrecht ist." },
+  { name: "lotrecht", schritt: 1, text: "<b>Lotrecht</b> heißt: genau in Richtung der Schwerkraft, also genau senkrecht nach unten – so wie die Schnur eines Senklots hängt. Eine lotrechte Wand hat oben und unten den gleichen Abstand zur Schnur." },
+  { name: "Gewicht / Masse", schritt: 12, text: "Im Alltag sagt man „Gewicht“, gemeint ist die <b>Masse</b> in Gramm (g) oder Kilogramm (kg). 1000 g = 1 kg." },
+  { name: "Doppelkegel", schritt: 4, text: "Ein <b>Doppelkegel</b> besteht aus zwei Kegeln, die mit ihren Grundflächen aneinanderliegen. Volumen = Volumen oberer Kegel + Volumen unterer Kegel." },
+  { name: "Kegel", schritt: 10, text: "Ein <b>Kegel</b> hat einen Kreis als Grundfläche und eine Spitze (wie eine Eistüte). <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i> = ⅓ · π · <i>r</i>² · <i>h</i></b>." },
+  { name: "Durchmesser / Radius", schritt: 6, text: "Der <b>Durchmesser</b> <i>d</i> geht einmal ganz durch den Kreis. Der <b>Radius</b> <i>r</i> geht nur von der Mitte bis zum Rand: <i>r</i> = <i>d</i> : 2." },
+  { name: "Grundfläche G", schritt: 8, text: "Die <b>Grundfläche</b> ist hier ein Kreis: <b><i>G</i> = π · <i>r</i>²</b>. Beim Senklot ist es der Kreis in der Mitte – für beide Kegel derselbe." },
+  { name: "Höhe h", schritt: 5, text: "Die <b>Höhe</b> steht senkrecht auf der Grundfläche. Beim Kegel geht sie von der Spitze bis zur Mitte der Grundfläche." },
+  { name: "Volumen", schritt: 11, text: "Das <b>Volumen</b> gibt an, wie viel Platz ein Körper einnimmt – oder wie viel Blei hineinpasst. Einheit hier: cm³ (Würfel mit 1 cm Kantenlänge)." },
+  { name: "1 cm³ wiegt 11.3 g", schritt: 7, text: "Ein Bleiwürfel mit 1 cm Kantenlänge wiegt 11.3 g. Blei ist sehr schwer: Ein gleich großer Wasserwürfel wiegt nur 1 g. Gewicht = Volumen in cm³ · 11.3 g." },
+  { name: "mm → cm", schritt: 7, text: "10 mm = 1 cm. Also: Zahl in mm durch 10 teilen. 21.5 mm = 2.15 cm; 7 mm = 0.7 cm; 68 mm = 6.8 cm. Achtung: 1 cm³ = 1000 mm³." },
+];
+let begriffAktiv = null;
+BEGRIFFE.forEach(b => { const k = document.createElement("button"); k.textContent = b.name; k.onclick = () => {
+  const gleich = begriffAktiv === b; begriffAktiv = gleich ? null : b;
+  [...$("begriffe").children].forEach(x => x.classList.toggle("aktiv", x === k && !gleich));
+  $("begriffText").innerHTML = gleich ? "" : b.text + ` <button class="klein" id="zumSchritt" style="min-height:2em;padding:.1em .6em">im Bild zeigen</button>`;
+  $("begriffText").classList.toggle("an", !gleich);
+  if (!gleich) $("zumSchritt").onclick = () => { schritt = b.schritt; schrittZeigen(); };
+}; $("begriffe").appendChild(k); });
+
+/* ===================== Bedienung ===================== */
+function knopf(id, text, an) { $(id).textContent = `${text}: ${an ? "an" : "aus"}`; $(id).classList.toggle("aktiv", an); }
+function bedienungAbgleichen() {
+  $("rTilt").value = ZIEL.tilt; $("oTilt").textContent = `${fmt(ZIEL.tilt, 1)}°`;
+  $("rExpl").value = ZIEL.expl; $("oExpl").textContent = `${Math.round(ZIEL.expl * 100)} %`;
+  $("rFill").value = ZIEL.fill; $("oFill").textContent = `${Math.round(ZIEL.fill * 100)} %`;
+  knopf("btnMasse", "Maße", ZIEL.masse > 0.5); knopf("btnWuerfel", "1-cm³-Würfel", ZIEL.wuerfel > 0.5);
+  knopf("btnGeist", "Kegel = ⅓ Zylinder", ZIEL.geist > 0.5); knopf("btnDurch", "Durchsichtig", durchsichtig);
+  $("btnWand").classList.toggle("aktiv", ZIEL.modus < 0.5); $("btnKoerper").classList.toggle("aktiv", ZIEL.modus >= 0.5);
+}
+$("rTilt").oninput = e => { ZIEL.tilt = +e.target.value; ZIEL.abst = 1; if (ZIEL.modus > 0.5) { ZIEL.modus = 0; kamZiel = Object.assign({}, KAM_MESS); } bedienungAbgleichen(); };
+$("rExpl").oninput = e => { ZIEL.expl = +e.target.value; CUR.expl = ZIEL.expl; ZIEL.teile = ZIEL.expl > 0.05 ? 1 : ZIEL.teile; zumKoerper(); bedienungAbgleichen(); };
+$("rFill").oninput = e => { fuellAnim = null; ZIEL.fill = +e.target.value; CUR.fill = ZIEL.fill; zumKoerper(); bedienungAbgleichen(); };
+function zumKoerper() { if (ZIEL.modus < 0.5) { ZIEL.modus = 1; kamZiel = Object.assign({}, KAM_KOERPER); } }
+$("btnFuellen").onclick = () => { zumKoerper(); ZIEL.expl = 0; ZIEL.fill = 0; CUR.fill = 0; fuellAnim = { t: 0 }; bedienungAbgleichen(); };
+$("btnMasse").onclick = () => { ZIEL.masse = ZIEL.masse > 0.5 ? 0 : 1; zumKoerper(); bedienungAbgleichen(); };
+$("btnWuerfel").onclick = () => { ZIEL.wuerfel = ZIEL.wuerfel > 0.5 ? 0 : 1; zumKoerper(); bedienungAbgleichen(); };
+$("btnGeist").onclick = () => { ZIEL.geist = ZIEL.geist > 0.5 ? 0 : 1; if (ZIEL.geist) ZIEL.expl = Math.max(ZIEL.expl, 0.6); zumKoerper(); bedienungAbgleichen(); };
+$("btnDurch").onclick = () => { durchsichtig = !durchsichtig; bedienungAbgleichen(); };
+$("btnWand").onclick = () => { ZIEL.modus = 0; ZIEL.abst = 1; kamZiel = Object.assign({}, KAM_MESS); bedienungAbgleichen(); };
+$("btnKoerper").onclick = () => { zumKoerper(); bedienungAbgleichen(); };
+$("btnDrehen").onclick = () => { drehen = !drehen; $("btnDrehen").textContent = `⟳ Drehen: ${drehen ? "an" : "aus"}`; $("btnDrehen").classList.toggle("aktiv", drehen); };
+$("btnPNG").onclick = () => speichern("senklot_aufgabe3.png", $("szene").toDataURL("image/png"));
+$("btnGross").onclick = () => document.body.classList.toggle("gross");
+$("btnVoll").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); };
+$("btnVerdeckt").onclick = () => { const an = document.body.classList.toggle("verdeckt"); document.querySelectorAll(".erg").forEach(e => e.classList.remove("offen"));
+  $("btnVerdeckt").textContent = `Ergebnisse: ${an ? "verdeckt" : "sichtbar"}`; };
+$("rechnung").addEventListener("click", e => { const t = e.target.closest(".erg"); if (t) t.classList.toggle("offen"); });
+
+// Ziehen / Zoomen
+const zeiger = new Map(); let pinch0 = null;
+$("szene").addEventListener("pointerdown", e => { $("szene").setPointerCapture(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY }); $("szene").classList.add("zieht"); kamZiel = null; });
+$("szene").addEventListener("pointermove", e => {
+  if (!zeiger.has(e.pointerId)) return; const alt = zeiger.get(e.pointerId); zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) kam.zoom = klemme(kam.zoom * d / pinch0, 0.5, 3); pinch0 = d; return; }
+  kam.yaw += (e.clientX - alt.x) * 0.008; kam.pitch = klemme(kam.pitch + (e.clientY - alt.y) * 0.006, -0.25, 1.35);
+  if (CUR.modus < 0.5) kam.yaw = klemme(kam.yaw, -1.3, 1.3);
+});
+const los = e => { zeiger.delete(e.pointerId); pinch0 = null; if (!zeiger.size) $("szene").classList.remove("zieht"); };
+$("szene").addEventListener("pointerup", los); $("szene").addEventListener("pointercancel", los);
+$("szene").addEventListener("wheel", e => { e.preventDefault(); kam.zoom = klemme(kam.zoom * Math.exp(-e.deltaY * 0.001), 0.5, 3); }, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); $("btnWeiter").click(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); $("btnZurueck").click(); }
+  else if (e.key === "d" || e.key === "D") $("btnDurch").click();
+  else if (e.key === "r" || e.key === "R") { kamZiel = Object.assign({}, SCHRITTE[schritt].kam); kam.zoom = 1; }
+  else if (e.key === "g" || e.key === "G") $("btnGross").click();
+  else if (e.key === "f" || e.key === "F") $("btnVoll").click();
+});
+
+/* ===================== Schleife ===================== */
+let tAlt = performance.now();
+function takt(t) {
+  const dt = Math.min(0.05, (t - tAlt) / 1000); tAlt = t;
+  if (fuellAnim) { fuellAnim.t += dt / 5; ZIEL.fill = klemme(fuellAnim.t, 0, 1); CUR.fill = ZIEL.fill;
+    $("rFill").value = ZIEL.fill; $("oFill").textContent = `${Math.round(ZIEL.fill * 100)} %`; if (fuellAnim.t >= 1) fuellAnim = null; }
+  const f = 1 - Math.exp(-dt * 3.2);
+  for (const k in ZIEL) if (k !== "fill" || !fuellAnim) CUR[k] += (ZIEL[k] - CUR[k]) * f;
+  if (!fuellAnim && Math.abs(CUR.fill - ZIEL.fill) < 0.002) CUR.fill = ZIEL.fill;
+  if (kamZiel) { kam.yaw += (kamZiel.yaw - kam.yaw) * f; kam.pitch += (kamZiel.pitch - kam.pitch) * f;
+    if (Math.abs(kamZiel.yaw - kam.yaw) < 0.002 && Math.abs(kamZiel.pitch - kam.pitch) < 0.002) kamZiel = null; }
+  if (drehen && !zeiger.size) { kam.yaw += dt * 0.35; if (CUR.modus < 0.5 && Math.abs(kam.yaw) > 1.3) kam.yaw = -1.3; kamZiel = null; }
+  zeichne(); requestAnimationFrame(takt);
+}
+schrittZeigen(false);
+Object.assign(CUR, ZIEL); kam.yaw = KAM_WAND.yaw; kam.pitch = KAM_WAND.pitch;
+requestAnimationFrame(takt);
+</script>
+</body>
+</html>
