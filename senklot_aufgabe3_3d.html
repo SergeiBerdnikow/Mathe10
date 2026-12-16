@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aufgabe 3 – Wie schwer ist das Senklot?</title>
 <!--
-  Buch Aufgabe 3: Senklot aus Blei (Zylinder 7 mm hoch + Kegel 68 mm hoch, Durchmesser 43 mm), 1 cm³ Blei wiegt 11.3 g.
+  Buch Aufgabe 3: Senklot aus Blei (Doppelkegel: oberer Kegel 7 mm hoch + unterer Kegel 68 mm hoch, Durchmesser 43 mm), 1 cm³ Blei wiegt 11.3 g.
   3D-Szene (eigene Canvas-3D): Wand mit Senklot (lotrecht/schief), Senklot zerlegen, Maße, Blei einfüllen, Rechenweg Schritt für Schritt.
   Eine Datei, offline, keine externen Einbindungen. Dezimalpunkt statt Komma.
 -->
@@ -114,26 +114,27 @@
     <h2>Rechenweg</h2>
     <div class="rechnung" id="rechnung">
       <div class="rz" data-ab="2"><span class="titel">Gegeben</span><br>
-        <span class="f">Durchmesser <i>d</i> = 43 mm; Zylinder <span class="hF"><i>h</i><sub>Z</sub> = 7 mm</span>; Kegel <span class="hF"><i>h</i><sub>K</sub> = 68 mm</span></span><br>
+        <span class="f">Durchmesser <i>d</i> = 43 mm; oberer Kegel <span class="hF"><i>h</i><sub>o</sub> = 7 mm</span>; unterer Kegel <span class="hF"><i>h</i><sub>u</sub> = 68 mm</span></span><br>
         <span class="f">1 cm³ Blei wiegt 11.3 g. &nbsp; <b>Gesucht:</b> Gewicht (Masse) <i>m</i> in g</span></div>
       <div class="rz" data-ab="6"><span class="titel">① Radius aus dem Durchmesser</span><br>
         <span class="f"><span class="rF"><i>r</i></span> = <i>d</i> : 2 = 43 mm : 2 = <span class="erg">21.5 mm</span></span></div>
       <div class="rz" data-ab="7"><span class="titel">② In cm umrechnen (wegen „1 cm³ wiegt 11.3 g“)</span><br>
-        <span class="f"><i>r</i> = 21.5 mm = <span class="erg">2.15 cm</span>; &nbsp; <i>h</i><sub>Z</sub> = 7 mm = <span class="erg">0.7 cm</span>; &nbsp; <i>h</i><sub>K</sub> = 68 mm = <span class="erg">6.8 cm</span></span></div>
-      <div class="rz" data-ab="8"><span class="titel">③ Grundfläche (Kreis) – für Zylinder und Kegel gleich</span><br>
+        <span class="f"><i>r</i> = 21.5 mm = <span class="erg">2.15 cm</span>; &nbsp; <i>h</i><sub>o</sub> = 7 mm = <span class="erg">0.7 cm</span>; &nbsp; <i>h</i><sub>u</sub> = 68 mm = <span class="erg">6.8 cm</span></span></div>
+      <div class="rz" data-ab="8"><span class="titel">③ Grundfläche (Kreis) – für beide Kegel gleich</span><br>
         <span class="f"><span class="gF"><i>G</i></span> = π · <i>r</i>² = π · 2.15² = π · 4.6225 ≈ <span class="erg">14.52 cm²</span></span></div>
-      <div class="rz" data-ab="9"><span class="titel">④ Volumen des <span class="zF">Zylinders</span></span><br>
-        <span class="f"><i>V</i><sub>Z</sub> = <i>G</i> · <i>h</i><sub>Z</sub> = 14.52 · 0.7 ≈ <span class="erg">10.16 cm³</span></span></div>
-      <div class="rz" data-ab="10"><span class="titel">⑤ Volumen des <span class="kF">Kegels</span></span><br>
-        <span class="f"><i>V</i><sub>K</sub> = ⅓ · <i>G</i> · <i>h</i><sub>K</sub> = ⅓ · 14.52 · 6.8 ≈ <span class="erg">32.91 cm³</span></span></div>
+      <div class="rz" data-ab="9"><span class="titel">④ Volumen des <span class="zF">oberen Kegels</span></span><br>
+        <span class="f"><i>V</i><sub>o</sub> = ⅓ · <i>G</i> · <i>h</i><sub>o</sub> = ⅓ · 14.52 · 0.7 ≈ <span class="erg">3.39 cm³</span></span></div>
+      <div class="rz" data-ab="10"><span class="titel">⑤ Volumen des <span class="kF">unteren Kegels</span></span><br>
+        <span class="f"><i>V</i><sub>u</sub> = ⅓ · <i>G</i> · <i>h</i><sub>u</sub> = ⅓ · 14.52 · 6.8 ≈ <span class="erg">32.91 cm³</span></span></div>
       <div class="rz" data-ab="11"><span class="titel">⑥ Volumen des ganzen Senklots</span><br>
-        <span class="f"><i>V</i> = <i>V</i><sub>Z</sub> + <i>V</i><sub>K</sub> = 10.16 + 32.91 = <span class="erg">43.07 cm³</span></span></div>
+        <span class="f"><i>V</i> = <i>V</i><sub>o</sub> + <i>V</i><sub>u</sub> = 3.39 + 32.91 = <span class="erg">36.30 cm³</span></span><br>
+        <span class="klein">Profi-Weg: Beide Kegel haben dieselbe G, also geht es auch in einem Schritt: <i>V</i> = ⅓ · 14.52 · (0.7 + 6.8) = ⅓ · 14.52 · 7.5 ≈ 36.30 cm³.</span></div>
       <div class="rz" data-ab="12"><span class="titel">⑦ Gewicht (Masse)</span><br>
-        <span class="f">1 cm³ → 11.3 g &nbsp;⇒&nbsp; 43.07 cm³ → 43.07 · 11.3 g ≈ <span class="erg">486.7 g</span></span>
-        <div class="antwort">Antwort: Das Senklot wiegt etwa <span class="erg">487 g</span> – also knapp ein halbes Kilogramm.</div></div>
+        <span class="f">1 cm³ → 11.3 g &nbsp;⇒&nbsp; 36.30 cm³ → 36.30 · 11.3 g ≈ <span class="erg">410.2 g</span></span>
+        <div class="antwort">Antwort: Das Senklot wiegt etwa <span class="erg">410 g</span> – also gut 0.4 kg.</div></div>
       <div class="rz" data-ab="13"><span class="titel">⑧ Probe mit Überschlag</span><br>
-        <span class="f">43 · 11 = 473 &nbsp;→ etwa 480 g. Passt zu 487 g ✓</span><br>
-        <span class="klein">Ohne Zwischenrunden (alles im Taschenrechner): <i>V</i> ≈ 43.08 cm³ und <i>m</i> ≈ 486.8 g – auch richtig.</span></div>
+        <span class="f">36 · 11 = 396 &nbsp;→ etwa 400 g. Passt zu 410 g ✓</span><br>
+        <span class="klein">Ohne Zwischenrunden (alles im Taschenrechner): <i>V</i> ≈ 36.31 cm³ und <i>m</i> ≈ 410.2 g – auch richtig.</span></div>
       <div class="rz sichtbar" id="rzLeer" data-ab="0"><span class="klein">Der Rechenweg baut sich mit „weiter ▶“ Zeile für Zeile auf.</span></div>
     </div>
     <div class="zeile" style="margin-top:.5em"><button id="btnAlles">Ganzen Rechenweg zeigen</button></div>
@@ -159,9 +160,9 @@
     <details>
       <summary>Was zeigt diese Animation?</summary>
       <p>Aufgabe 3 aus dem Buch: Ein Handwerker prüft mit einem <b>Senklot</b>, ob eine Wand <b>lotrecht</b> steht. Das Senklot besteht aus Blei.
-      Es ist oben ein flacher <span class="zF">Zylinder</span> (7 mm hoch) und darunter ein <span class="kF">Kegel</span> (68 mm hoch), beide mit dem Durchmesser 43 mm.
+      Es besteht aus zwei Kegeln mit derselben Grundfläche (Durchmesser 43 mm): oben ein flacher <span class="zF">Kegel</span> (7 mm hoch, Spitze nach oben) und unten ein langer <span class="kF">Kegel</span> (68 mm hoch, Spitze nach unten).
       Die kleine Öse für die Schnur rechnen wir nicht mit. Gesucht ist das Gewicht, wenn 1 cm³ Blei 11.3 g wiegt.</p>
-      <p>Ablauf: Volumen von Zylinder und Kegel ausrechnen, addieren, dann mal 11.3 g. Ergebnis: etwa 487 g.</p>
+      <p>Ablauf: Volumen beider Kegel ausrechnen, addieren, dann mal 11.3 g. Ergebnis: etwa 410 g.</p>
     </details>
     <p class="klein">Tastatur: <kbd>→</kbd> / <kbd>Leertaste</kbd> weiter · <kbd>←</kbd> zurück · <kbd>D</kbd> durchsichtig · <kbd>R</kbd> Ansicht zurücksetzen · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild</p>
   </section>
@@ -215,18 +216,19 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
 
 /* ===================== Aufgabe (Einheit: cm) ===================== */
-const R = 2.15, HZ = 0.7, HK = 6.8, DICHTE = 11.3;
-const OESE_H = 1.0;                       // Öse über dem Zylinder (zählt nicht mit)
+const R = 2.15, HO = 0.7, HK = 6.8, DICHTE = 11.3;
+const OESE_H = 1.0;                       // Öse auf der oberen Spitze (zählt nicht mit)
 const NAGEL = 4, NAGEL_Y = 22, SCHNUR = 8, WAND_Z = -4;
-const VK = Math.PI * R * R * HK / 3, VZ = Math.PI * R * R * HZ, VGES = VK + VZ;
+const VK = Math.PI * R * R * HK / 3, VO = Math.PI * R * R * HO / 3, VGES = VK + VO;
 /** Volumen bis zur Füllhöhe y (von der Spitze aus gemessen) */
 function volBis(y) {
   if (y <= HK) { const ry = R * y / HK; return Math.PI * ry * ry * y / 3; }
-  return VK + Math.PI * R * R * (Math.min(y, HK + HZ) - HK);
+  const t = Math.max(0, HK + HO - y) / HO;                 // oben bleibt ein kleiner Kegel leer
+  return VK + VO - VO * t * t * t;
 }
 /** Füllhöhe zu einem Volumenanteil (Bisektion) */
 function hoeheZuAnteil(a) {
-  const ziel = a * VGES; let lo = 0, hi = HK + HZ;
+  const ziel = a * VGES; let lo = 0, hi = HK + HO;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (volBis(m) < ziel) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
@@ -252,7 +254,7 @@ function wandDaten(t) {
 /** Lage der Spitze des Senklots (Ursprung der Körper-Koordinaten) */
 function spitzePos() {
   const W = wandDaten(CUR.tilt);
-  const haengend = v3(W.nagel.x, W.nagel.y - SCHNUR - OESE_H - HK - HZ, W.nagel.z);
+  const haengend = v3(W.nagel.x, W.nagel.y - SCHNUR - OESE_H - HK - HO, W.nagel.z);
   return { W, pos: lerp3(haengend, v3(0, 0, 0), glatt(CUR.modus)) };
 }
 function ring(y, r) { const p = []; for (let i = 0; i < N; i++) { const t = 2 * Math.PI * i / N; p.push(v3(r * Math.cos(t), y, r * Math.sin(t))); } return p; }
@@ -267,6 +269,18 @@ function kegelFlaechen(h, r, art, deckel = true) {
   // korrekte Normale: nach außen und leicht nach unten
   for (const f of F) { const m = mul(add(f.pts[1], f.pts[2]), 0.5), rad = norm(v3(m.x, 0, m.z)); f.n = norm(v3(rad.x * h, -r, rad.z * h)); }
   if (deckel) F.push({ art, pts: o.slice().reverse(), n: v3(0, 1, 0), deckel: true });
+  return F;
+}
+/** Kegelstumpf/Kegel von (y0, r0) bis (y1, r1); Radius 0 = Spitze */
+function stumpfFlaechen(y0, r0, y1, r1, art, deckelOben = true, deckelUnten = true) {
+  const F = [], u = ring(y0, r0), o = ring(y1, r1), h = y1 - y0;
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N, m = mul(add(o[i], o[j]), 0.5), rad = norm(v3(m.x || u[i].x, 0, m.z || u[i].z));
+    const n = norm(v3(rad.x * h, -(r1 - r0), rad.z * h));
+    if (r1 < 1e-6) F.push({ art, pts: [u[i], u[j], o[i]], n });
+    else if (r0 < 1e-6) F.push({ art, pts: [u[i], o[j], o[i]], n });
+    else F.push({ art, pts: [u[i], u[j], o[j], o[i]], n }); }
+  if (deckelOben && r1 > 1e-6) F.push({ art, pts: o.slice(), n: v3(0, 1, 0), deckel: true });
+  if (deckelUnten && r0 > 1e-6) F.push({ art, pts: u.slice().reverse(), n: v3(0, -1, 0), deckel: true });
   return F;
 }
 function zylFlaechen(y0, y1, r, art) {
@@ -296,13 +310,13 @@ function senklotBauen() {
   const add3 = (F, alpha) => { for (const f of F) flaechen.push(Object.assign({}, f, { pts: f.pts.map(p => add(p, pos)), alpha })); };
   const durch = durchsichtig || CUR.fill > 0.001 || CUR.geist > 0.05 ? 0.28 : 1;
   add3(kegelFlaechen(HK, R, "K", CUR.expl > 0.01), durch);
-  add3(zylFlaechen(HK + ex, HK + HZ + ex, R, "Z"), durch);
-  if (CUR.oese > 0.05) add3(oeseFlaechen(HK + HZ + ex), CUR.oese);
+  add3(stumpfFlaechen(HK + ex, R, HK + HO + ex, 0, "Z"), durch);
+  if (CUR.oese > 0.05) add3(oeseFlaechen(HK + HO + ex - 0.05), CUR.oese);
   // Blei einfüllen (dunkles Blei innen, minimal kleiner)
   if (CUR.fill > 0.001) {
     const hF = hoeheZuAnteil(CUR.fill), s = 0.985;
     const hk = Math.min(hF, HK); add3(kegelFlaechen(hk, R * s * hk / HK, "B"), 1);
-    if (hF > HK) add3(zylFlaechen(HK + ex + 0.01, HK + ex + (hF - HK), R * s, "B"), 1);
+    if (hF > HK) add3(stumpfFlaechen(HK + ex + 0.01, R * s, hF + ex, R * s * Math.max(0, HK + HO - hF) / HO, "B"), 1);
   }
   if (CUR.wuerfel > 0.02) {
     const x0 = -R - 3.2, y0 = 0, z0 = -0.5, c = [];
@@ -396,7 +410,7 @@ function zeichne() {
   const S = senklotBauen(), wandAlpha = 1 - glatt(CUR.modus * 1.6);
   wandZeichnen(ctx, k, S.W, wandAlpha);
   // Schnur
-  const schnurOben = proj(S.W.nagel, k), schnurUnten = proj(add(S.pos, v3(0, HK + HZ + OESE_H - 0.12 + S.ex, 0)), k);
+  const schnurOben = proj(S.W.nagel, k), schnurUnten = proj(add(S.pos, v3(0, HK + HO + OESE_H - 0.17 + S.ex, 0)), k);
   if (wandAlpha > 0.02) { ctx.save(); ctx.globalAlpha = wandAlpha; linie(ctx, schnurOben, schnurUnten, "#8a5a2b", 2); ctx.restore(); }
   // Geist-Zylinder hinter dem Kegel (Rückseite)
   geist(ctx, k, S, false);
@@ -420,9 +434,9 @@ function zeichne() {
 function umrisse(ctx, k, S) {
   const kreisLinie = (y, farbe, lw, alpha) => { const p = ring(y, R).map(q => proj(add(q, S.pos), k)); ctx.save(); ctx.globalAlpha = alpha; polygon(ctx, p, null, farbe, lw); ctx.restore(); };
   const a = durchsichtig || CUR.fill > 0.001 || CUR.geist > 0.05 ? 0.9 : 0.35;
-  kreisLinie(HK, "#30363f", 1.3, a); kreisLinie(HK + S.ex, "#30363f", 1.3, a); kreisLinie(HK + HZ + S.ex, "#30363f", 1.3, a);
+  kreisLinie(HK, "#30363f", 1.3, a); kreisLinie(HK + S.ex, "#30363f", 1.3, a);
   if (CUR.fill > 0.001) {        // Füllstand-Linie
-    const hF = hoeheZuAnteil(CUR.fill), y = hF <= HK ? hF : hF + S.ex, r = hF <= HK ? R * hF / HK : R;
+    const hF = hoeheZuAnteil(CUR.fill), y = hF <= HK ? hF : hF + S.ex, r = hF <= HK ? R * hF / HK : R * (HK + HO - hF) / HO;
     if (CUR.fill < 0.999) { const p = ring(y, r).map(q => proj(add(q, S.pos), k)); polygon(ctx, p, "rgba(95,105,120,.85)", "#1b2430", 1.4); }
   }
 }
@@ -448,43 +462,44 @@ function grundflaechen(ctx, k, S) {
   const scheibe = (y, alpha, text, seite) => {
     if (alpha < 0.02) return;
     const p = ring(y, R).map(q => proj(add(q, S.pos), k));
-    ctx.save(); ctx.globalAlpha = alpha; polygon(ctx, p, "rgba(220,60,60,.55)", rot, 2.5); ctx.restore();
+    ctx.save(); ctx.globalAlpha = alpha; polygon(ctx, p, "rgba(220,60,60,.30)", rot, 2.5); ctx.restore();
     const m = proj(add(S.pos, v3(-R * 0.9, y, 0)), k);
     beschriftung(ctx, text, m.x - fs(seite), m.y, { farbe: rot, ausrichtung: "right", alpha });
   };
-  scheibe(HK + HZ + S.ex, CUR.gZ, "Grundfläche G (Kreis)", 18);
-  scheibe(HK, CUR.gK, "G liegt oben! (Kegel steht auf dem Kopf)", 18);
+  scheibe(HK + S.ex, CUR.gZ, "G des oberen Kegels (liegt unten)", 18);
+  scheibe(HK, CUR.gK, "G des unteren Kegels (liegt oben)", 18);
 }
 function extras(ctx, k, S) {
   const P = S.pos, ex = S.ex, mA = CUR.masse, cm = CUR.einheitCm > 0.5;
   // Maße
   if (mA > 0.02) {
     const x = R + 0.9;
-    masspfeil(ctx, k, add(P, v3(x, 0, 0)), add(P, v3(x, HK, 0)), cm ? "Höhe Kegel: 6.8 cm" : "Höhe Kegel: 68 mm", css("--c-h"), mA, { x: fs(78), y: 0 });
-    masspfeil(ctx, k, add(P, v3(x, HK + ex, 0)), add(P, v3(x, HK + HZ + ex, 0)), cm ? "Höhe Zylinder: 0.7 cm" : "Höhe Zylinder: 7 mm", css("--c-h"), mA, { x: fs(84), y: -fs(4) });
-    const yd = HK + HZ + ex + 1.6;
+    masspfeil(ctx, k, add(P, v3(x, 0, 0)), add(P, v3(x, HK, 0)), cm ? "Höhe unten: 6.8 cm" : "Höhe unten: 68 mm", css("--c-h"), mA, { x: fs(78), y: 0 });
+    masspfeil(ctx, k, add(P, v3(x, HK + ex, 0)), add(P, v3(x, HK + HO + ex, 0)), cm ? "Höhe oben: 0.7 cm" : "Höhe oben: 7 mm", css("--c-h"), mA, { x: fs(84), y: -fs(4) });
+    const yd = HK + HO + ex + 1.6;
     masspfeil(ctx, k, add(P, v3(-R, yd, 0)), add(P, v3(R, yd, 0)), "d = 43 mm", css("--c-r"), mA * (1 - CUR.rad * 0.6), { x: 0, y: -fs(18) });
     // Hilfslinien
     ctx.save(); ctx.globalAlpha = mA * 0.6;
-    linie(ctx, proj(add(P, v3(-R, HK + HZ + ex, 0)), k), proj(add(P, v3(-R, yd + 0.3, 0)), k), "#666", 1, true);
-    linie(ctx, proj(add(P, v3(R, HK + HZ + ex, 0)), k), proj(add(P, v3(R, yd + 0.3, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(-R, HK + ex, 0)), k), proj(add(P, v3(-R, yd + 0.3, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(R, HK + ex, 0)), k), proj(add(P, v3(R, yd + 0.3, 0)), k), "#666", 1, true);
     linie(ctx, proj(add(P, v3(0, 0, 0)), k), proj(add(P, v3(x + 0.3, 0, 0)), k), "#666", 1, true);
+    linie(ctx, proj(add(P, v3(0, HK + HO + ex, 0)), k), proj(add(P, v3(x + 0.3, HK + HO + ex, 0)), k), "#666", 1, true);
     linie(ctx, proj(add(P, v3(R, HK, 0)), k), proj(add(P, v3(x + 0.3, HK, 0)), k), "#666", 1, true);
     ctx.restore();
   }
-  // Radius auf der Oberseite des Zylinders
+  // Radius auf der Grundfläche zwischen den Kegeln
   if (CUR.rad > 0.02) {
-    const y = HK + HZ + ex + 0.01, M = proj(add(P, v3(0, y, 0)), k), Rp = proj(add(P, v3(0, y, R)), k);
+    const y = HK + 0.01, M = proj(add(P, v3(0, y, 0)), k), Rp = proj(add(P, v3(0, y, R)), k);
     ctx.save(); ctx.globalAlpha = CUR.rad; linie(ctx, M, Rp, css("--c-r"), 3.5); ctx.fillStyle = css("--c-r"); ctx.beginPath(); ctx.arc(M.x, M.y, 4, 0, 7); ctx.fill(); ctx.restore();
     beschriftung(ctx, cm ? "r = 2.15 cm" : "r = 21.5 mm", (M.x + Rp.x) / 2 + fs(40), (M.y + Rp.y) / 2 + fs(16), { farbe: css("--c-r"), alpha: CUR.rad, gelb: true });
   }
   // Teile benennen
   const teilA = CUR.teile * (1 - Math.max(CUR.gZ, CUR.gK, CUR.geist));
   if (teilA > 0.02) {
-    const zl = proj(add(P, v3(-R - 0.4, HK + HZ / 2 + ex, 0)), k), kl = proj(add(P, v3(-R * 0.55 - 0.5, HK * 0.45, 0)), k);
-    beschriftung(ctx, "Zylinder", zl.x - fs(10), zl.y, { farbe: css("--c-z"), ausrichtung: "right", alpha: teilA, groesse: 16 });
-    beschriftung(ctx, "Kegel", kl.x - fs(10), kl.y, { farbe: css("--c-k"), ausrichtung: "right", alpha: teilA, groesse: 16 });
-    if (CUR.oese > 0.1 && CUR.expl > 0.3) { const ol = proj(add(P, v3(0.6, HK + HZ + ex + 0.5, 0)), k);
+    const zl = proj(add(P, v3(-R * 0.6 - 0.4, HK + HO / 2 + ex, 0)), k), kl = proj(add(P, v3(-R * 0.55 - 0.5, HK * 0.45, 0)), k);
+    beschriftung(ctx, "oberer Kegel", zl.x - fs(10), zl.y, { farbe: css("--c-z"), ausrichtung: "right", alpha: teilA, groesse: 16 });
+    beschriftung(ctx, "unterer Kegel", kl.x - fs(10), kl.y, { farbe: css("--c-k"), ausrichtung: "right", alpha: teilA, groesse: 16 });
+    if (CUR.oese > 0.1 && CUR.expl > 0.3) { const ol = proj(add(P, v3(0.6, HK + HO + ex + 0.5, 0)), k);
       beschriftung(ctx, "Öse: zählt nicht mit", ol.x + fs(8), ol.y, { farbe: "#5a6675", ausrichtung: "left", alpha: teilA * CUR.oese, groesse: 12 }); }
   }
   // Würfel
@@ -541,26 +556,26 @@ const SCHRITTE = [
     text: "Jetzt ist der Abstand oben und unten <b>gleich</b>: Die Wand ist lotrecht. ✓<br>Damit das Senklot ruhig hängt und nicht pendelt, ist es aus schwerem <b>Blei</b>. Aber <b>wie schwer</b> ist es? Das ist die Frage von Aufgabe 3." },
   { titel: "Das Senklot genau ansehen", z: { modus: 1 }, kam: KAM_KOERPER,
     text: "Wir holen das Senklot heran. Dreh es mit dem Finger! Was für ein Körper ist das?" },
-  { titel: "Zerlegen: Zylinder + Kegel", z: { modus: 1, expl: 1, teile: 1, oese: 1 }, kam: KAM_KOERPER,
-    text: "Das Senklot besteht aus zwei Körpern, die wir kennen: oben ein flacher <span class='zF'>Zylinder</span> (wie eine dicke Münze), unten ein <span class='kF'>Kegel</span> mit der Spitze nach unten.<br>Die kleine Öse für die Schnur ist winzig – die rechnen wir nicht mit." },
+  { titel: "Zerlegen: zwei Kegel", z: { modus: 1, expl: 1, teile: 1, oese: 1 }, kam: KAM_KOERPER,
+    text: "Das Senklot besteht aus <b>zwei Kegeln</b>, die mit ihren Grundflächen aneinanderkleben (ein <b>Doppelkegel</b>): oben ein flacher <span class='zF'>Kegel</span> mit der Spitze nach oben, unten ein langer <span class='kF'>Kegel</span> mit der Spitze nach unten.<br>Die kleine Öse für die Schnur ist winzig – die rechnen wir nicht mit." },
   { titel: "Die Maße aus dem Buch", z: { modus: 1, expl: 1, teile: 1, masse: 1, oese: 0 }, kam: KAM_KOERPER,
-    text: "Im Bild stehen drei Maße: Der <b>Durchmesser</b> <i>d</i> = 43 mm gilt für Zylinder und Kegel. Der Zylinder ist <span class='hF'>7 mm</span> hoch, der Kegel <span class='hF'>68 mm</span>. → Zeile „Gegeben“ im Rechenweg." },
+    text: "Im Bild stehen drei Maße: Der <b>Durchmesser</b> <i>d</i> = 43 mm gilt für beide Kegel. Der obere Kegel ist <span class='hF'>7 mm</span> hoch, der untere <span class='hF'>68 mm</span>. → Zeile „Gegeben“ im Rechenweg." },
   { titel: "① Radius: Durchmesser halbieren", z: { modus: 1, expl: 1, teile: 1, masse: 1, rad: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.62 },
     text: "Für die Kreisfläche brauchen wir den <b>Radius</b> <i>r</i>: Das ist der Abstand von der Mitte zum Rand, also der halbe Durchmesser.<br><i>r</i> = 43 mm : 2 = 21.5 mm.<div class='falle'><b>Achtung, Falle:</b> Wer mit 43 statt 21.5 rechnet, bekommt ein 4-mal zu großes Ergebnis!</div>" },
   { titel: "② Alles in cm umrechnen", z: { modus: 1, expl: 1, teile: 1, masse: 1, rad: 1, wuerfel: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
     text: "Im Text steht: <b>1 cm³ Blei wiegt 11.3 g</b>. Links siehst du so einen Würfel in echter Größe zum Senklot. Damit das Volumen in cm³ herauskommt, rechnen wir in <b>cm</b>: 10 mm = 1 cm, also durch 10 teilen.<div class='falle'><b>Achtung, Falle:</b> Wer in mm rechnet, bekommt mm³. Dann muss man durch 1000 teilen (1 cm³ = 1000 mm³).</div>" },
   { titel: "③ Die Grundfläche G", z: { modus: 1, expl: 1, teile: 1, rad: 1, gZ: 1, gK: 1, einheitCm: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.55 },
-    text: "Zylinder und Kegel haben dieselbe <span class='gF'>Grundfläche G</span>: einen Kreis mit <i>r</i> = 2.15 cm.<br><i>G</i> = π · <i>r</i>² = π · 2.15 · 2.15 ≈ 14.52 cm².<div class='falle'><b>Achtung:</b> Der Kegel steht auf dem Kopf. Seine Grundfläche ist <b>oben</b>, die Spitze unten. Die Höhe misst man von der Spitze bis zur Grundfläche.</div>" },
-  { titel: "④ Volumen des Zylinders", z: { modus: 1, expl: 1, teile: 0.35, hiZ: 1, masse: 1, gZ: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
-    text: "Volumen heißt: Wie viel Blei passt hinein?<br><span class='zF'>Zylinder</span>: <b><i>V</i> = <i>G</i> · <i>h</i></b> (Grundfläche mal Höhe).<br><i>V</i><sub>Z</sub> = 14.52 · 0.7 ≈ 10.16 cm³." },
-  { titel: "⑤ Volumen des Kegels", z: { modus: 1, expl: 1, teile: 0.35, hiK: 1, masse: 1, gK: 1, geist: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
-    text: "<span class='kF'>Kegel</span>: <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>. Das ⅓ kommt daher: Ein Zylinder mit gleicher Grundfläche und Höhe (blau gestrichelt) ist genau 3-mal so groß wie der Kegel.<br><i>V</i><sub>K</sub> = ⅓ · 14.52 · 6.8 ≈ 32.91 cm³." },
+    text: "Beide Kegel haben dieselbe <span class='gF'>Grundfläche G</span>: den Kreis in der Mitte mit <i>r</i> = 2.15 cm.<br><i>G</i> = π · <i>r</i>² = π · 2.15 · 2.15 ≈ 14.52 cm².<div class='falle'><b>Achtung:</b> Die Grundfläche liegt nicht immer unten! Beim unteren Kegel ist sie <b>oben</b>, beim oberen Kegel <b>unten</b>. Die Höhe misst man immer von der Spitze bis zur Grundfläche.</div>" },
+  { titel: "④ Volumen des oberen Kegels", z: { modus: 1, expl: 1, teile: 0.35, hiZ: 1, masse: 1, gZ: 1, einheitCm: 1, oese: 0 }, kam: { yaw: -0.45, pitch: 0.1 },
+    text: "Volumen heißt: Wie viel Blei passt hinein?<br>Für jeden Kegel gilt: <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>.<br><span class='zF'>Oberer Kegel</span>: <i>V</i><sub>o</sub> = ⅓ · 14.52 · 0.7 ≈ 3.39 cm³. Der flache Kegel ist ganz leicht!" },
+  { titel: "⑤ Volumen des unteren Kegels", z: { modus: 1, expl: 1, teile: 0.35, hiK: 1, masse: 1, gK: 1, geist: 1, einheitCm: 1, oese: 0 }, kam: KAM_KOERPER,
+    text: "<span class='kF'>Unterer Kegel</span>: gleiche Formel <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i></b>. Das ⅓ kommt daher: Ein Zylinder mit gleicher Grundfläche und Höhe (blau gestrichelt) ist genau 3-mal so groß wie der Kegel.<br><i>V</i><sub>u</sub> = ⅓ · 14.52 · 6.8 ≈ 32.91 cm³." },
   { titel: "⑥ Zusammensetzen und Blei einfüllen", z: { modus: 1, expl: 0, teile: 0, oese: 0, wuerfel: 1 }, kam: KAM_KOERPER, fuellen: true,
-    text: "Wir setzen die Teile wieder zusammen und „gießen“ Blei hinein. Oben links zählt die Animation mit.<br><i>V</i> = <i>V</i><sub>Z</sub> + <i>V</i><sub>K</sub> = 10.16 + 32.91 = 43.07 cm³.<br><span class='klein'>Beim Füllen sieht man: Der schmale Kegel unten füllt sich erst langsam, oben geht viel hinein.</span>" },
+    text: "Wir setzen die Kegel wieder zusammen und „gießen“ Blei hinein. Oben links zählt die Animation mit.<br><i>V</i> = <i>V</i><sub>o</sub> + <i>V</i><sub>u</sub> = 3.39 + 32.91 = 36.30 cm³.<br><span class='klein'>Profi: gleiche G, also auch <i>V</i> = ⅓ · 14.52 · (0.7 + 6.8) ≈ 36.30 cm³.</span>" },
   { titel: "⑦ Vom Volumen zum Gewicht", z: { modus: 1, fill: 1, wuerfel: 1, oese: 0 }, kam: KAM_KOERPER,
-    text: "Jeder Würfel mit 1 cm³ wiegt 11.3 g. Ins Senklot passen etwa 43 solcher Würfel.<br><i>m</i> = 43.07 · 11.3 g ≈ 486.7 g ≈ <b>487 g</b>.<div class='merke'><b>Antwortsatz:</b> Das Senklot wiegt etwa 487 g – knapp ein halbes Kilogramm (so viel wie zwei Päckchen Butter).</div>" },
+    text: "Jeder Würfel mit 1 cm³ wiegt 11.3 g. Ins Senklot passen etwa 36 solcher Würfel.<br><i>m</i> = 36.30 · 11.3 g ≈ 410.2 g ≈ <b>410 g</b>.<div class='merke'><b>Antwortsatz:</b> Das Senklot wiegt etwa 410 g – gut 0.4 kg, so viel wie ein Glas Marmelade.</div>" },
   { titel: "⑧ Probe: Passt das?", z: { modus: 0, tilt: 0, kraft: 1, abst: 1 }, kam: KAM_MESS,
-    text: "Überschlag: 43 · 11 = 473, also rund 480 g – passt.<br>Ein knappes halbes Kilo ist schwer genug, damit die Schnur ruhig und genau lotrecht hängt. 🎉" },
+    text: "Überschlag: 36 · 11 = 396, also rund 400 g – passt.<br>Gut 0.4 kg sind schwer genug, damit die Schnur ruhig und genau lotrecht hängt. 🎉" },
 ];
 let schritt = 0;
 function schrittZeigen(neu = true) {
@@ -596,10 +611,10 @@ const BEGRIFFE = [
   { name: "Senklot", schritt: 0, text: "Ein <b>Senklot</b> (auch Lot oder Bleilot) ist ein schweres Gewicht an einer Schnur. Es hat unten eine Spitze. Handwerker prüfen damit, ob etwas genau senkrecht ist." },
   { name: "lotrecht", schritt: 1, text: "<b>Lotrecht</b> heißt: genau in Richtung der Schwerkraft, also genau senkrecht nach unten – so wie die Schnur eines Senklots hängt. Eine lotrechte Wand hat oben und unten den gleichen Abstand zur Schnur." },
   { name: "Gewicht / Masse", schritt: 12, text: "Im Alltag sagt man „Gewicht“, gemeint ist die <b>Masse</b> in Gramm (g) oder Kilogramm (kg). 1000 g = 1 kg." },
-  { name: "Zylinder", schritt: 9, text: "Ein <b>Zylinder</b> hat zwei gleiche Kreise als Grund- und Deckfläche (wie eine Dose oder Münze). <b><i>V</i> = <i>G</i> · <i>h</i> = π · <i>r</i>² · <i>h</i></b>." },
+  { name: "Doppelkegel", schritt: 4, text: "Ein <b>Doppelkegel</b> besteht aus zwei Kegeln, die mit ihren Grundflächen aneinanderliegen. Volumen = Volumen oberer Kegel + Volumen unterer Kegel." },
   { name: "Kegel", schritt: 10, text: "Ein <b>Kegel</b> hat einen Kreis als Grundfläche und eine Spitze (wie eine Eistüte). <b><i>V</i> = ⅓ · <i>G</i> · <i>h</i> = ⅓ · π · <i>r</i>² · <i>h</i></b>." },
   { name: "Durchmesser / Radius", schritt: 6, text: "Der <b>Durchmesser</b> <i>d</i> geht einmal ganz durch den Kreis. Der <b>Radius</b> <i>r</i> geht nur von der Mitte bis zum Rand: <i>r</i> = <i>d</i> : 2." },
-  { name: "Grundfläche G", schritt: 8, text: "Die <b>Grundfläche</b> ist hier ein Kreis: <b><i>G</i> = π · <i>r</i>²</b>. Beim Senklot steht der Kegel auf dem Kopf – seine Grundfläche ist oben." },
+  { name: "Grundfläche G", schritt: 8, text: "Die <b>Grundfläche</b> ist hier ein Kreis: <b><i>G</i> = π · <i>r</i>²</b>. Beim Senklot ist es der Kreis in der Mitte – für beide Kegel derselbe." },
   { name: "Höhe h", schritt: 5, text: "Die <b>Höhe</b> steht senkrecht auf der Grundfläche. Beim Kegel geht sie von der Spitze bis zur Mitte der Grundfläche." },
   { name: "Volumen", schritt: 11, text: "Das <b>Volumen</b> gibt an, wie viel Platz ein Körper einnimmt – oder wie viel Blei hineinpasst. Einheit hier: cm³ (Würfel mit 1 cm Kantenlänge)." },
   { name: "1 cm³ wiegt 11.3 g", schritt: 7, text: "Ein Bleiwürfel mit 1 cm Kantenlänge wiegt 11.3 g. Blei ist sehr schwer: Ein gleich großer Wasserwürfel wiegt nur 1 g. Gewicht = Volumen in cm³ · 11.3 g." },
